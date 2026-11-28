@@ -1,1 +1,27 @@
-const C='vp-111-20261128';const A=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('vp-')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>caches.match('./index.html')));return}e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))});
+const CACHE='vp-112-20261128';
+const ROOT=new URL('./',self.registration.scope).href;
+const HOME=new URL('index.html',ROOT).href;
+const ASSETS=['index.html','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);
+ await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));
+ await cache.put(ROOT,(await cache.match(HOME)).clone());
+ await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ await self.clients.claim();
+ await Promise.all((await caches.keys()).filter(k=>k.startsWith('vp-')&&k!==CACHE).map(k=>caches.delete(k)));
+})()));
+self.addEventListener('fetch',event=>{
+ const req=event.request;
+ if(req.method!=='GET'||!req.url.startsWith(ROOT))return;
+ if(req.mode==='navigate'||req.destination==='document'){
+  event.respondWith((async()=>{
+   const cache=await caches.open(CACHE);
+   const saved=await cache.match(HOME)||await cache.match(ROOT);
+   if(saved)return saved;
+   try{return await fetch(req)}catch{return new Response('<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="background:white;color:#192b43;font:18px sans-serif;padding:24px">Нет сохранённой копии приложения. Подключитесь к интернету и откройте приложение повторно.</body></html>',{headers:{'Content-Type':'text/html; charset=utf-8'}})}
+  })());return;
+ }
+ event.respondWith((async()=>{const cache=await caches.open(CACHE);return await cache.match(req)||fetch(req)})());
+});
