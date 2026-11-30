@@ -1,4 +1,4 @@
-const CACHE='vp-131-20261130';
+const CACHE='vp-132-20261130';
 const ROOT=new URL('./',self.registration.scope).href;
 const HOME=new URL('index.html',ROOT).href;
 const ASSETS=['index.html','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
