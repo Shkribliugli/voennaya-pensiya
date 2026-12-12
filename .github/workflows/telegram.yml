@@ -1,0 +1,59 @@
+name: Telegram
+run-name: ${{ github.event_name == 'push' && 'Предпросмотр Telegram' || format('Telegram {0}', inputs.code) }}
+on:
+  push:
+    branches: [main]
+    paths: ['.github/telegram/**', '.github/workflows/telegram.yml']
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Код из предпросмотра. Пустое поле = только просмотр'
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 .github/telegram/test_post.py
+      - run: python3 .github/telegram/post.py preview
+  publish:
+    needs: preview
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.code != '' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.run_attempt == 1
+    concurrency: telegram-publication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Проверить версию, тесты и предыдущие публикации
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL: ${{ inputs.code }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVAL" =~ ^[0-9a-f]{12}$ ]] || { echo 'Неверный формат кода'; exit 1; }
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          status=$(gh api "$api/actions/workflows/playwright.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].conclusion')
+          test "$status" = success || { echo 'Дождитесь успешного Playwright для main'; exit 1; }
+          titles=$(gh api --paginate "$api/actions/workflows/telegram.yml/runs?event=workflow_dispatch&status=success&branch=main&per_page=100" --jq '.workflow_runs[].display_title')
+          if grep -Fxq "Telegram $APPROVAL" <<< "$titles"; then
+            echo 'Этот пост уже отправлялся. Проверьте канал.'
+            exit 1
+          fi
+      - name: Опубликовать утверждённый текст
+        env:
+          APPROVAL: ${{ inputs.code }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python3 .github/telegram/post.py send
