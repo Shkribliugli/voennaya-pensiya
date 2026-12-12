@@ -302,3 +302,54 @@ test('Обычная служба в другом ведомстве засчи�
   await page.locator('#wiz [data-v="?"]').click()
   expect(await page.evaluate(()=>wp[0])).toMatchObject({agency:'Росгвардия',factor:'1',allowfactor:''})
 })
+
+test('Профиль сравнивает календарные даты и учитывает льготную выслугу', async ({page})=>{
+  const result=await page.evaluate(()=>{
+    const now=date('2026-12-31')
+    const period={start:'2012-01-01',ongoing:true,factor:'1.5',agency:'Минобороны',allowfactor:'1'}
+    const plan=servicePlan([period],now)
+    const pay={p:30000,r:10000,b:25,c:100,k:1,auto:true}
+    const later=scenario(plan.at(addMonths(now,60)),pay)
+    return [plan.start.w,plan.start.pct,plan.next.toISOString().slice(0,10),later.pct,later.bonus,later.amount]
+  })
+  expect(result).toEqual([8100,56,'2027-04-30',80,30,41600])
+})
+
+test('Порог 20 лет, предел 85% и завершённая служба',async ({page})=>{
+  expect(await page.evaluate(()=>{
+    const p={start:'2026-01-01',ongoing:true,factor:'1',agency:'МВД',allowfactor:'1'}
+    const now=date('2026-01-02')
+    const early=servicePlan([p],now)
+    const late=servicePlan([p],date('2057-12-31'))
+    const closed=servicePlan([{...p,ongoing:false,end:'2026-01-01'}],now)
+    return [early.start.pct,early.threshold.toISOString().slice(0,10),early.maximum.toISOString().slice(0,10),
+      late.start.pct,late.next,closed.active,closed.next,early.start.bonusDays]
+  })).toEqual([null,'2045-12-31','2057-12-31',85,null,false,null,null])
+})
+
+test('Сравнение переезда не изменяет профиль',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-12T05:00:00Z'))
+  await calculate(page)
+  await page.evaluate(()=>{
+    $('periods').replaceChildren()
+    addPeriod({start:'2006-01-01',ongoing:true,factor:'1',allowfactor:'1',agency:'Минобороны'})
+    savePeriods()
+    go('home')
+  })
+  await expect(page.locator('.scenario')).toHaveCount(5)
+  await expect(page.locator('.profile-value')).toContainText(/24\s*333,40/)
+  await page.getByText('Что изменится при переезде?').click()
+  await page.fill('#moveRate','1,2')
+  await expect(page.locator('#moveEstimate')).toContainText(/29\s*200,08/)
+  await expect(page.locator('#region')).toHaveValue('1')
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
+  await page.reload()
+  await expect(page.locator('.scenario')).toHaveCount(5)
+})
+
+test('Год службы не завершается на день раньше в декабре',async({page})=>{
+  expect(await page.evaluate(()=>{
+    const ps=[{start:'2006-01-01',factor:'1',ongoing:true}]
+    return ['2025-12-30','2025-12-31','2026-01-01'].map(d=>servicePlan(ps,date(d)).start.pct)
+  })).toEqual([null,50,50])
+})
