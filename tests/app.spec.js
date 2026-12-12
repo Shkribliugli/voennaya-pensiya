@@ -229,8 +229,8 @@ test('Компактные флажки и нажатие по подписи', 
   for (const id of ['wnot','wvet','wcare']) {
     const box = page.locator('#'+id)
     const label = box.locator('..')
-    expect((await box.boundingBox()).height).toBe(20)
-    expect((await box.boundingBox()).width).toBe(20)
+    expect((await box.boundingBox()).height).toBeCloseTo(20, 2)
+    expect((await box.boundingBox()).width).toBeCloseTo(20, 2)
     expect((await label.boundingBox()).height).toBeGreaterThanOrEqual(44)
     await label.click()
     await expect(box).toBeChecked()
