@@ -442,3 +442,32 @@ test('Прогноз объединяет события одной даты и 
  expect(result[5]).toContain('85% учитываемого')
  expect(result[5]).toContain('32 полных года пенсионной выслуги')
 })
+
+test('Профиль обновляет автоматическую надбавку и сохраняет ручную',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-18T05:00:00Z'))
+ await calculate(page)
+ await page.evaluate(()=>{
+  $('periods').replaceChildren()
+  addPeriod({agency:'Минобороны',start:'2013-01-01',end:'2014-01-01',factor:'1',allowfactor:'1'})
+  addPeriod({agency:'Минобороны',start:'2014-04-19',ongoing:true,factor:'1.5',allowfactor:'1'})
+  go('home')
+ })
+ await expect(page.locator('.profile')).toContainText('Надбавка по периодам20%')
+ await expect(page.locator('.profile-value')).toContainText(/22\s*461,60/)
+ await expect(page.locator('.comparison progress')).toHaveCount(5)
+ expect(await page.evaluate(()=>allowanceStats())).toBe(4921)
+ await page.evaluate(()=>{document.querySelector('.allowfactor').value='';renderDashboard()})
+ await expect(page.locator('.profile-value')).toContainText('20 лет')
+ await expect(page.locator('.comparison progress')).toHaveCount(0)
+ await page.evaluate(()=>{$('manualbonus').checked=true;$('bonus').value='25';syncBonus();renderDashboard()})
+ await expect(page.locator('.profile')).toContainText('Надбавка вручную25%')
+ await expect(page.locator('.profile-value')).toContainText(/23\s*397,50/)
+})
+
+test('Обычный пенсионный зачёт не подставляет зачёт для надбавки',async({page})=>{
+ await page.evaluate(()=>{startWizard(true);draft={agency:'Минобороны',kind:'Служба по контракту',start:'2018-01-01',end:'2018-12-31',ongoing:false};jumpW(6)})
+ await page.locator('#wiz [data-v="normal"]').click()
+ await expect(page.locator('#wiz')).toContainText('№ 1074')
+ await page.locator('#wiz [data-v="?"]').click()
+ expect(await page.evaluate(()=>wp[0].allowfactor)).toBe('')
+})
