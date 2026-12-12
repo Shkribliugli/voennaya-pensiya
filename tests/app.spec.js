@@ -440,4 +440,5 @@ test('Прогноз объединяет события одной даты и 
  expect(result.slice(0,5)).toEqual([4915,7192,null,26000,['18.12.2026','18.12.2034']])
  expect(result[5]).toContain('с 25% до 30%')
  expect(result[5]).toContain('85% учитываемого')
+ expect(result[5]).toContain('32 полных года пенсионной выслуги')
 })
