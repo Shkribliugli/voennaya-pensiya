@@ -20,22 +20,34 @@ class TelegramTests(unittest.TestCase):
 
     def test_payload(self, request):
         response = request.return_value.__enter__.return_value
-        response.read.return_value = b'{"ok":true,"result":{"message_id":12}}'
-        self.assertEqual(post.send("Тест", "fake"), 12)
+        response.read.side_effect = [b'{"ok":true,"result":{"username":"voen_pensioner_Bot"}}',
+                                     b'{"ok":true,"result":{"message_id":12}}']
+        self.assertEqual(post.send("Тест", "123:fake"), 12)
         payload = json.loads(request.call_args.args[0].data)
         self.assertEqual(payload["chat_id"], "@voennaya_pensiya")
         self.assertEqual(payload["text"], "Тест")
-        request.assert_called_once()
+        self.assertEqual(request.call_count, 2)
 
     def test_missing_token_and_errors(self, request):
         with self.assertRaises(SystemExit):
             post.send("Тест", "")
         request.assert_not_called()
-        request.side_effect = OSError("fake-token")
+        request.side_effect = OSError("123:fake-token")
         with self.assertRaises(SystemExit) as exc:
-            post.send("Тест", "fake-token")
-        self.assertNotIn("fake-token", str(exc.exception))
+            post.send("Тест", "123:fake-token")
+        self.assertNotIn("123:fake-token", str(exc.exception))
         request.assert_called_once()
+
+    def test_wrong_bot_and_auth_error(self, request):
+        response = request.return_value.__enter__.return_value
+        response.read.return_value = b'{"ok":true,"result":{"username":"other"}}'
+        with self.assertRaisesRegex(SystemExit, "не соответствует"):
+            post.send("Тест", "123:fake")
+        request.assert_called_once()
+        request.side_effect = post.urllib.error.HTTPError("secret", 401, "secret", {}, None)
+        with self.assertRaisesRegex(SystemExit, "getMe HTTP 401") as exc:
+            post.send("Тест", "123:fake")
+        self.assertNotIn("secret", str(exc.exception))
 
     def test_limits(self, request):
         for text in (" ", "🟢"*2049, "\u2014"):
