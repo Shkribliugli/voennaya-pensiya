@@ -205,6 +205,8 @@ test('Доплаты, прогноз и ограничения для работ
   await expect(page.locator('#dependents')).toHaveValue('0')
   await expect(page.locator('#dependents')).toBeDisabled()
   await page.evaluate(()=>{go('wizard');jumpW(24)})
+  for (const id of ["wvet", "veteran"]) await expect(page.locator("#"+id).locator("..")).toHaveText(/Пенсионер имеет право.*ветеран боевых действий/)
+  for (const id of ["wcare", "care"]) await expect(page.locator("#"+id).locator("..")).toContainText("Пенсионеру исполнилось 80 лет")
   await expect(page.locator('#wdep')).toBeDisabled()
   await page.check('#wnot')
   await page.selectOption('#wdep','1')
