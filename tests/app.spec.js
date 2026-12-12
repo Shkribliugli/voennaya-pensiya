@@ -8,7 +8,7 @@ test.beforeEach(async ({page}) => {
 })
 
 async function calculate(page) {
-  await page.click('nav [data-page="settings"]')
+  await page.click('button[aria-label="Настройки"]')
   await page.getByText('Расширенный расчёт пенсии', {exact:true}).click()
   await page.check('#eligible')
   for (const [id,value] of Object.entries({post:'30000',rank:'10000',bonusyears:'20',years:'20',months:'0'}))
@@ -48,7 +48,7 @@ test('Сохранение, перезагрузка и удаление ист�
   await calculate(page)
   await page.click('#pres button[onclick="saveResult()"]')
   await page.reload()
-  await page.click('nav [data-page="settings"]')
+  await page.click('button[aria-label="Настройки"]')
   await page.getByText('Резервные копии и история',{exact:true}).click()
   await expect(page.locator('#hist h2')).toHaveText(/24\s*333,40/)
   await page.click('#hist button')
@@ -81,7 +81,7 @@ test('Поиск по названию и региону', async ({page}) => {
   await expect(page.locator('#wiz')).toContainText('Подтвердите районный коэффициент')
 })
 
-test('Повторное открытие и расчёт без сети', async ({page,context}) => {
+test('Повторное открытие и расчёт без сети', async ({page}) => {
   // A separate origin lets us shut down the server without affecting parallel tests.
   const {spawn} = require('node:child_process')
   const {once} = require('node:events')
