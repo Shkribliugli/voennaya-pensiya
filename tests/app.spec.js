@@ -121,10 +121,13 @@ test('Повторное открытие и расчёт без сети', asyn
   // A separate origin lets us shut down the server without affecting parallel tests.
   const {spawn} = require('node:child_process')
   const {once} = require('node:events')
-  const port = 9000 + test.info().workerIndex
-  const server = spawn('python3',['tests/server.py',String(port)], {stdio:['ignore','pipe','inherit']})
+  let port
+  const server = spawn('python3',['tests/server.py','0'], {stdio:['ignore','pipe','inherit']})
   try {
-    await once(server.stdout,'data')
+    const lines = require('node:readline').createInterface({input:server.stdout})
+    const {value} = await lines[Symbol.asyncIterator]().next()
+    port = Number(value)
+    expect(port).toBeGreaterThan(0)
     await page.goto('https://127.0.0.1:'+port+'/')
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller,null,{timeout:12000})
   } finally {
