@@ -262,3 +262,43 @@ test('Выбранный районный коэффициент попадае�
   await expect(page.locator('#region')).toHaveValue('1,2')
   expect(await page.evaluate(()=>load('vp_history',[])[0].value)).toBeCloseTo(29200.08)
 })
+
+test('Срочная служба и контракт в разных ведомствах', async ({page})=>{
+  await page.evaluate(()=>go('service'))
+  const rows=page.locator('.period')
+  for(const [i,kind,agency,start,end] of [
+    [0,'Срочная служба','МВД','2000-01-01','2000-12-31'],
+    [1,'Служба по контракту','Минобороны','2001-01-01','2019-12-31']
+  ]){
+    if(i)await page.getByText('＋ Добавить период службы',{exact:true}).click()
+    const row=rows.nth(i)
+    await row.locator('.kind').selectOption(kind)
+    await row.locator('.agency').selectOption(agency)
+    await row.locator('.start').fill(start)
+    await row.locator('.end').fill(end)
+    await row.locator('.allowfactor').selectOption('1')
+  }
+  await page.reload()
+  await page.evaluate(()=>go('service'))
+  await expect(rows.first().locator('.agency')).toHaveValue('МВД')
+  await expect(rows.last().locator('.agency')).toHaveValue('Минобороны')
+  await page.locator('#service .actions button').first().click()
+  await expect(page.locator('#sres h1')).toHaveText('20 лет')
+  await expect(page.locator('#sres')).not.toContainText('Надбавка (Минобороны)')
+  await page.getByText('Перенести в калькулятор пенсии',{exact:true}).click()
+  await expect(page.locator('#years')).toHaveValue('20')
+  await expect(page.locator('#manualbonus')).toBeChecked()
+  await page.evaluate(()=>{startWizard(true);chooseW('no')})
+  await expect(page.locator('.wperiod').first()).toContainText('МВД')
+  await expect(page.locator('.wperiod').last()).toContainText('Минобороны')
+})
+
+test('Обычная служба в другом ведомстве засчитывается месяц за месяц',async ({page})=>{
+  await page.evaluate(()=>{startWizard(true);chooseW('no');editW(0)})
+  await page.getByRole('button',{name:'Срочная служба',exact:true}).click()
+  await page.locator('#wiz [data-v="Росгвардия"]').click()
+  await page.evaluate(()=>{draft.start='2018-01-01';draft.end='2018-12-31';draft.ongoing=false;jumpW(6)})
+  await page.locator('#wiz [data-v="normal"]').click()
+  await page.locator('#wiz [data-v="?"]').click()
+  expect(await page.evaluate(()=>wp[0])).toMatchObject({agency:'Росгвардия',factor:'1',allowfactor:''})
+})
