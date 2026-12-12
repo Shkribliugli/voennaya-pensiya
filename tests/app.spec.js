@@ -76,10 +76,20 @@ test('Поиск по названию и региону', async ({page}) => {
   await page.evaluate(() => {go('wizard'); jumpW(11)})
   await page.fill('#wa','Вл')
   await expect(page.locator('#territoryResults')).toBeEmpty()
+  await page.fill('#wa','Кипарисово Надёждинский район Приморский край')
+  await expect(page.locator('#territoryResults button').first()).toHaveText(/^Кипарисово · Надеждинский · Приморский край/,{timeout:15000})
   await page.fill('#wa','ВЛАДИВОСТОК примор')
+  await expect(page.locator('#territoryResults button').first()).toHaveText(/^Владивосток · Приморский край/)
   await page.locator('#territoryResults button').filter({hasText:/Владивосток/i}).first().click()
   await expect(page.locator('#wiz')).toContainText('Подтвердите районный коэффициент')
 })
+
+async function checkOfflineApp(page) {
+  await calculate(page)
+  await page.evaluate(() => {go('wizard');jumpW(11)})
+  await page.fill('#wa','Владивосток')
+  await expect(page.locator('#territoryResults button').first()).toHaveText(/^Владивосток · Приморский край/,{timeout:15000})
+}
 
 test('Повторное открытие и расчёт без сети', async ({page,context,browserName}) => {
   if (browserName !== 'webkit') {
@@ -89,7 +99,7 @@ test('Повторное открытие и расчёт без сети', asyn
     expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
     await context.setOffline(true)
     await page.reload()
-    await calculate(page)
+    await checkOfflineApp(page)
     return
   }
   // A separate origin lets us shut down the server without affecting parallel tests.
@@ -109,7 +119,7 @@ test('Повторное открытие и расчёт без сети', asyn
     }
   }
   await page.goto('https://127.0.0.1:'+port+'/?offline=1')
-  await calculate(page)
+  await checkOfflineApp(page)
 })
 
 test('Смешанный стаж: граница 12 лет 6 месяцев', async ({page}) => {
@@ -136,4 +146,58 @@ test('Отклонение неверной копии без потери да�
   })
   expect((await dialog).message()).toContain('Неподдерживаемый формат')
   expect(await page.evaluate(() => localStorage.vp_form11)).toBe(before)
+})
+
+test('Остаток выслуги переносится в форму и историю', async ({page}) => {
+  await calculate(page)
+  await page.evaluate(() => {
+    $('periods').replaceChildren()
+    addPeriod({start:'2001-01-01',end:'2021-02-07',factor:'1',ongoing:false,
+      agency:'Минобороны',allowfactor:'1'})
+    transfer()
+  })
+  await expect(page.locator('#days')).toHaveValue('7')
+  await page.fill('#bonusyears','20')
+  await page.click('#pf [type=submit]')
+  expect(await page.evaluate(() => last.details['Пенсионная выслуга'])).toContain('7 дней')
+  await page.reload()
+  await expect(page.locator('#days')).toHaveValue('7')
+})
+
+test('Доплаты, прогноз и ограничения для работающих', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-07-01T12:00:00Z'))
+  await page.reload()
+  await calculate(page)
+  await expect(page.locator('#socialBase')).toHaveValue('9424,12')
+  await expect(page.locator('#dependents')).toBeDisabled()
+  await page.check('#notWorking')
+  await page.selectOption('#dependents','2')
+  await page.check('#veteran')
+  await page.check('#care')
+  await page.fill('#region','1,5')
+  await page.click('#pf [type=submit]')
+  const expected=24333.4*1.5+9424.12*(1.64*1.5+0.32)
+  expect(await page.evaluate(()=>last.value)).toBeCloseTo(expected)
+  await expect(page.locator('#pres')).toContainText('64% × 1.5')
+  await expect(page.locator('#pres')).toContainText('Ветеран боевых действий')
+  await expect(page.locator('#pres .line').filter({hasText:'20 лет · 50%'})).toContainText(
+    await page.evaluate(v=>money(v),expected))
+  await page.uncheck('#notWorking')
+  await expect(page.locator('#dependents')).toHaveValue('0')
+  await expect(page.locator('#dependents')).toBeDisabled()
+  await page.evaluate(()=>{go('wizard');jumpW(24)})
+  await expect(page.locator('#wdep')).toBeDisabled()
+  await page.check('#wnot')
+  await page.selectOption('#wdep','1')
+  await page.uncheck('#wnot')
+  await expect(page.locator('#wdep')).toHaveValue('0')
+  expect(await page.evaluate(()=>['2026-03-31','2026-04-01','2027-04-01'].map(verifiedBase))).toEqual(['','9424,12',''])
+})
+
+test('Канал Telegram в настройках', async ({page}) => {
+  await page.click('nav [data-page="settings"]')
+  const link = page.getByRole('link', {name:/Новости и обратная связь в Telegram/})
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href','https://t.me/voennaya_pensiya')
+  await expect(link).toHaveAttribute('target','_blank')
 })
