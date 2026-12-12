@@ -4,7 +4,7 @@ module.exports = defineConfig({
   testDir: './tests',
   reporter: [['list'], ['html', { open: 'never' }]],
   workers: 2,
-  use: { baseURL, ignoreHTTPSErrors: true, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: { actionTimeout: 6000, baseURL, ignoreHTTPSErrors: true, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: { command: 'python3 tests/server.py', url: baseURL, ignoreHTTPSErrors: true },
   projects: [
     ...['chromium','firefox','webkit'].map(browserName => ({name: browserName, use: {browserName}})),

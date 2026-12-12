@@ -8,6 +8,7 @@ test.beforeEach(async ({page}) => {
 })
 
 async function calculate(page) {
+  await page.click('nav [data-page="settings"]')
   await page.getByText('Расширенный расчёт пенсии', {exact:true}).click()
   await page.check('#eligible')
   for (const [id,value] of Object.entries({post:'30000',rank:'10000',bonusyears:'20',years:'20',months:'0'}))
@@ -47,6 +48,7 @@ test('Сохранение, перезагрузка и удаление ист�
   await calculate(page)
   await page.click('#pres button[onclick="saveResult()"]')
   await page.reload()
+  await page.click('nav [data-page="settings"]')
   await page.getByText('Резервные копии и история',{exact:true}).click()
   await expect(page.locator('#hist h2')).toHaveText(/24\s*333,40/)
   await page.click('#hist button')
@@ -80,8 +82,22 @@ test('Поиск по названию и региону', async ({page}) => {
 })
 
 test('Повторное открытие и расчёт без сети', async ({page,context}) => {
-  await page.waitForFunction(() => !!navigator.serviceWorker?.controller,null,{timeout:12000})
-  await context.setOffline(true)
-  await page.reload()
+  // A separate origin lets us shut down the server without affecting parallel tests.
+  const {spawn} = require('node:child_process')
+  const {once} = require('node:events')
+  const port = 9000 + test.info().workerIndex
+  const server = spawn('python3',['tests/server.py',String(port)], {stdio:['ignore','pipe','inherit']})
+  try {
+    await once(server.stdout,'data')
+    await page.goto('https://127.0.0.1:'+port+'/')
+    await page.waitForFunction(() => !!navigator.serviceWorker?.controller,null,{timeout:12000})
+  } finally {
+    if (server.exitCode === null && server.signalCode === null) {
+      const stopped = once(server,'exit')
+      server.kill()
+      await stopped
+    }
+  }
+  await page.goto('https://127.0.0.1:'+port+'/?offline=1')
   await calculate(page)
 })
