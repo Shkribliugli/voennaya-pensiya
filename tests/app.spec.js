@@ -81,7 +81,23 @@ test('Поиск по названию и региону', async ({page}) => {
   await page.fill('#wa','ВЛАДИВОСТОК примор')
   await expect(page.locator('#territoryResults button').first()).toHaveText(/^Владивосток · Приморский край/)
   await page.locator('#territoryResults button').filter({hasText:/Владивосток/i}).first().click()
-  await expect(page.locator('#wiz')).toContainText('Подтвердите районный коэффициент')
+  await expect(page.locator('#wiz summary').first()).toContainText('Владивосток · коэффициент 1,2')
+  expect(await page.evaluate(()=>answers.region)).toBe('1,2')
+  await page.locator('#wiz summary').first().click()
+  await page.getByText('Указать другой коэффициент').click()
+  await page.fill('#wa','1,5')
+  await page.evaluate(()=>nextW())
+  expect(await page.evaluate(()=>answers.region)).toBe('1,5')
+  await page.evaluate(()=>backW())
+  await page.fill('#wa','Посьет')
+  await page.locator('#territoryResults button').first().click()
+  expect(await page.evaluate(()=>answers.region)).toBe('1,3')
+  await page.evaluate(()=>backW())
+  await page.fill('#wa','Хасан Хасанский')
+  await page.locator('#territoryResults button').first().click()
+  await expect(page.locator('#wa')).toHaveValue('')
+  await page.getByText('Считать без повышения',{exact:true}).click()
+  expect(await page.evaluate(()=>answers.region)).toBe('')
 })
 
 async function checkOfflineApp(page) {
@@ -214,4 +230,35 @@ test('Компактные флажки и нажатие по подписи', 
     await label.click()
     await expect(box).toBeChecked()
   }
+})
+
+test('Коэффициент учитывает район и исключения из общих правил', async ({page}) => {
+  const values = await page.evaluate(()=>[
+    'Владивосток · Приморский край','Посьет · Хасанский · Приморский край',
+    'Лесной · Свердловская область','Лесной · Ирбитский · Свердловская область',
+    'Островной · Мурманская область','Туманный · Кольский · Мурманская область',
+    'Мурманск · Мурманская область','Норильск · Красноярский край',
+    'Москва','Никольское · Алеутский · Камчатский край','Петропавловск-Камчатский · Камчатский край',
+    'Хасан · Хасанский · Приморский край','Неизвестный регион'
+  ].map(label=>districtRates[localPoint(label)]??null))
+  expect(values).toEqual([1.2,1.3,1.2,1.15,1.8,1.7,1.4,1.8,1,2,1.6,null,null])
+})
+
+test('Выбранный районный коэффициент попадает в расчёт и сохраняется',async ({page})=>{
+  await page.evaluate(()=>{
+    only=false
+    wp=[{start:'2001-01-01',end:'2020-12-31',kind:'Служба по контракту',agency:'Минобороны',factor:'1',allowfactor:'1',ongoing:false}]
+    answers={agency:'Минобороны',post:'30000',rank:'10000',coef:'93.59'}
+    go('wizard')
+    jumpW(11)
+  })
+  await page.fill('#wa','Владивосток')
+  await page.locator('#territoryResults button').first().click()
+  await expect(page.locator('#wnot')).toBeVisible()
+  await page.getByText('Рассчитать →',{exact:true}).click()
+  await expect(page.locator('#wiz .amount')).toContainText(/29\s*200,08/)
+  await page.getByText('Сохранить данные',{exact:true}).click()
+  await page.reload()
+  await expect(page.locator('#region')).toHaveValue('1,2')
+  expect(await page.evaluate(()=>load('vp_history',[])[0].value)).toBeCloseTo(29200.08)
 })
