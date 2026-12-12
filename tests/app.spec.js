@@ -356,3 +356,70 @@ test('Год службы не завершается на день раньше
     return ['2025-12-30','2025-12-31','2026-01-01'].map(d=>servicePlan(ps,date(d)).start.pct)
   })).toEqual([null,50,50])
 })
+
+test('Место службы учитывает вид службы, дату, район и ведомство',async({page})=>{
+  expect(await page.evaluate(()=>{
+    const p={agency:'Минобороны',kind:'Служба по контракту',start:'2010-01-01',end:'2014-12-31'}
+    const city='Владивосток · Приморский край'
+    const staff={...p,kind:'Служба в ведомстве',agency:'МВД'}
+    return [
+      serviceRule(p,city).factor,serviceRule({...p,kind:'Срочная служба'},city).factor,
+      serviceRule(p,'Арка · Охотский · Хабаровский край').factor,
+      serviceRule(p,'Хабаровск · Хабаровский край').factor,
+      serviceRule(staff,city).hint.includes('01.01.2012'),
+      serviceRule({...staff,start:'2012-01-01'},city).factor,
+      serviceRule(p,'Москва').factor??null
+    ]
+  })).toEqual(['1.5','1','2','1.5',true,'1.5',null])
+})
+
+test('Мастер сохраняет место службы без изменения места жительства',async({page})=>{
+  await page.evaluate(()=>{
+    startWizard(true)
+    answers.home='Москва'
+    answers.region='1'
+    draft={agency:'Минобороны',kind:'Служба по контракту',start:'2010-01-01',end:'2010-12-31',ongoing:false}
+    jumpW(6)
+  })
+  await page.click('#wiz [data-v=north]')
+  await page.fill('#wiz .placeQuery','Владивосток')
+  const match=page.locator('#wiz .placeResults button').first()
+  await expect(match).toContainText('Месяц за полтора',{timeout:15000})
+  await match.click()
+  await page.locator('#wiz [data-v="1"]').click()
+  await expect(page.locator('.wperiod')).toContainText('Владивосток')
+  expect(await page.evaluate(()=>[answers.home,answers.region,wp[0].factor,wp[0].allowfactor])).toEqual(['Москва','1','1.5','1'])
+  await page.evaluate(()=>commitW())
+  await page.reload()
+  expect(await page.evaluate(()=>periods()[0].servicePlace)).toContain('Владивосток')
+})
+
+test('Расширенный расчёт сбрасывает льготу при смене вида службы',async({page})=>{
+  await page.evaluate(()=>go('service'))
+  const row=page.locator('.period').first()
+  await row.locator('.agency').selectOption('Минобороны')
+  await row.locator('.start').fill('2010-01-01')
+  await row.locator('.end').fill('2010-12-31')
+  await row.locator('.placePick summary').click()
+  await row.locator('.placeQuery').fill('Магадан')
+  await row.locator('.placeResults button').first().click({timeout:15000})
+  await expect(row.locator('.factor-choice')).toHaveValue('2')
+  await row.locator('.kind').selectOption('Срочная служба')
+  await expect(row.locator('.factor-choice')).toHaveValue('1')
+  expect(await page.evaluate(()=>periods()[0].factor)).toBe('1')
+})
+
+test('При отсутствии правила остаётся ручной зачёт',async({page})=>{
+  await page.evaluate(()=>{
+    startWizard(true)
+    draft={agency:'Минобороны',kind:'Служба по контракту',start:'2010-01-01',end:'2010-12-31',ongoing:false}
+    jumpW(6)
+    chooseW('north')
+  })
+  await page.fill('#wiz .placeQuery','Москва')
+  await expect(page.locator('#wiz .placeResults button').first()).toBeDisabled({timeout:15000})
+  await page.getByText('Выбрать зачёт вручную').click()
+  await page.locator('#wiz [data-v="1"]').click()
+  await page.locator('#wiz [data-v="?"]').click()
+  expect(await page.evaluate(()=>wp[0].factor)).toBe('1')
+})
