@@ -198,6 +198,20 @@ test('Канал Telegram в настройках', async ({page}) => {
   await page.click('nav [data-page="settings"]')
   const link = page.getByRole('link', {name:/Новости и обратная связь в Telegram/})
   await expect(link).toBeVisible()
+  await expect(link.locator('svg')).toBeVisible()
   await expect(link).toHaveAttribute('href','https://t.me/voennaya_pensiya')
   await expect(link).toHaveAttribute('target','_blank')
+})
+
+test('Компактные флажки и нажатие по подписи', async ({page}) => {
+  await page.evaluate(()=>{go('wizard');jumpW(24)})
+  for (const id of ['wnot','wvet','wcare']) {
+    const box = page.locator('#'+id)
+    const label = box.locator('..')
+    expect((await box.boundingBox()).height).toBe(20)
+    expect((await box.boundingBox()).width).toBe(20)
+    expect((await label.boundingBox()).height).toBeGreaterThanOrEqual(44)
+    await label.click()
+    await expect(box).toBeChecked()
+  }
 })
