@@ -425,3 +425,19 @@ test('При отсутствии правила остаётся ручной �
   await page.locator('#wiz [data-v="?"]').click()
   expect(await page.evaluate(()=>wp[0].factor)).toBe('1')
 })
+
+test('Прогноз объединяет события одной даты и учитывает надбавку один раз',async ({page})=>{
+ const result=await page.evaluate(()=>{
+  const common={agency:'Минобороны',factor:'1',allowfactor:'1'}
+  const plan=servicePlan([{...common,start:'2013-01-01',end:'2014-01-01'},
+    {...common,start:'2014-04-19',ongoing:true,factor:'1.5',allowfactor:'1.5'}],date('2026-12-12'))
+  const pay={p:30000,r:10000,b:25,c:100,k:1,auto:true}
+  const el=document.createElement('div')
+  el.innerHTML=milestones(plan,pay)
+  return [plan.start.cal,plan.start.w,plan.at(date('2026-12-17')).pct,
+   scenario(plan.at(plan.next),pay).amount,Array.from(el.querySelectorAll('h3'),h=>h.textContent),el.textContent]
+ })
+ expect(result.slice(0,5)).toEqual([4915,7192,null,26000,['18.12.2026','18.12.2034']])
+ expect(result[5]).toContain('с 25% до 30%')
+ expect(result[5]).toContain('85% учитываемого')
+})
