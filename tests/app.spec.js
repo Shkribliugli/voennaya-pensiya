@@ -83,7 +83,10 @@ test('Поиск по названию и региону', async ({page}) => {
 
 test('Повторное открытие и расчёт без сети', async ({page,context,browserName}) => {
   if (browserName !== 'webkit') {
-    await page.waitForFunction(() => !!navigator.serviceWorker?.controller,null,{timeout:15000})
+    await page.evaluate(async () => { await navigator.serviceWorker.ready })
+    // A worker can activate before the initial document is controlled.
+    await page.reload()
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
     await context.setOffline(true)
     await page.reload()
     await calculate(page)
