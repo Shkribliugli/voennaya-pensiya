@@ -8,7 +8,7 @@ test.beforeEach(async ({page}) => {
 })
 
 async function calculate(page) {
-  await page.click('button[aria-label="Настройки"]')
+  await page.click('nav [data-page="settings"]')
   await page.getByText('Расширенный расчёт пенсии', {exact:true}).click()
   await page.check('#eligible')
   for (const [id,value] of Object.entries({post:'30000',rank:'10000',bonusyears:'20',years:'20',months:'0'}))
@@ -48,7 +48,7 @@ test('Сохранение, перезагрузка и удаление ист�
   await calculate(page)
   await page.click('#pres button[onclick="saveResult()"]')
   await page.reload()
-  await page.click('button[aria-label="Настройки"]')
+  await page.click('nav [data-page="settings"]')
   await page.getByText('Резервные копии и история',{exact:true}).click()
   await expect(page.locator('#hist h2')).toHaveText(/24\s*333,40/)
   await page.click('#hist button')
@@ -81,7 +81,14 @@ test('Поиск по названию и региону', async ({page}) => {
   await expect(page.locator('#wiz')).toContainText('Подтвердите районный коэффициент')
 })
 
-test('Повторное открытие и расчёт без сети', async ({page}) => {
+test('Повторное открытие и расчёт без сети', async ({page,context,browserName}) => {
+  if (browserName !== 'webkit') {
+    await page.waitForFunction(() => !!navigator.serviceWorker?.controller,null,{timeout:15000})
+    await context.setOffline(true)
+    await page.reload()
+    await calculate(page)
+    return
+  }
   // A separate origin lets us shut down the server without affecting parallel tests.
   const {spawn} = require('node:child_process')
   const {once} = require('node:events')
@@ -100,4 +107,30 @@ test('Повторное открытие и расчёт без сети', asyn
   }
   await page.goto('https://127.0.0.1:'+port+'/?offline=1')
   await calculate(page)
+})
+
+test('Смешанный стаж: граница 12 лет 6 месяцев', async ({page}) => {
+  await calculate(page)
+  await page.selectOption('#mode','mixed')
+  await page.selectOption('#reason','yes')
+  for (const [id,value] of Object.entries({age:'45',total:'30',milyears:'12',milmonths:'5'}))
+    await page.fill('#'+id,value)
+  await page.click('#pf [type=submit]')
+  await expect(page.locator('#pres .error')).toContainText('смешанного стажа')
+  await page.fill('#milmonths','6')
+  await page.click('#pf [type=submit]')
+  await expect(page.locator('#pres .amount').first()).toHaveText(/26\s*766,74/)
+})
+
+test('Отклонение неверной копии без потери данных', async ({page}) => {
+  await calculate(page)
+  await page.evaluate(() => go('history'))
+  const before = await page.evaluate(() => localStorage.vp_form11)
+  expect(before).toContain('30000')
+  const dialog = page.waitForEvent('dialog')
+  await page.locator('input[type=file]').first().setInputFiles({
+    name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')
+  })
+  expect((await dialog).message()).toContain('Неподдерживаемый формат')
+  expect(await page.evaluate(() => localStorage.vp_form11)).toBe(before)
 })
