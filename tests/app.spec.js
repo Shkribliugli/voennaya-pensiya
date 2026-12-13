@@ -304,7 +304,7 @@ test('Обычная служба в другом ведомстве засчи�
   await page.locator('#wiz [data-v="Росгвардия"]').click()
   await page.evaluate(()=>{draft.start='2018-01-01';draft.end='2018-12-31';draft.ongoing=false;jumpW(6)})
   await page.locator('#wiz [data-v="normal"]').click()
-  await page.locator('#wiz [data-v="?"]').click()
+  await expect(page.locator('.wperiod')).toBeVisible()
   expect(await page.evaluate(()=>wp[0])).toMatchObject({agency:'Росгвардия',factor:'1',allowfactor:''})
 })
 
@@ -388,7 +388,7 @@ test('Мастер сохраняет место службы без измен�
   const match=page.locator('#wiz .placeResults button').first()
   await expect(match).toContainText('Месяц за полтора',{timeout:15000})
   await match.click()
-  await page.locator('#wiz [data-v="1"]').click()
+  await expect(page.locator('.wperiod')).toContainText('Для надбавки по календарю')
   await expect(page.locator('.wperiod')).toContainText('Владивосток')
   expect(await page.evaluate(()=>[answers.home,answers.region,wp[0].factor,wp[0].allowfactor])).toEqual(['Москва','1','1.5','1'])
   await page.evaluate(()=>commitW())
@@ -422,7 +422,7 @@ test('При отсутствии правила остаётся ручной �
   await expect(page.locator('#wiz .placeResults button').first()).toBeDisabled({timeout:15000})
   await page.getByText('Выбрать зачёт вручную').click()
   await page.locator('#wiz [data-v="1"]').click()
-  await page.locator('#wiz [data-v="?"]').click()
+  await expect(page.locator('.wperiod')).toBeVisible()
   expect(await page.evaluate(()=>wp[0].factor)).toBe('1')
 })
 
@@ -464,9 +464,11 @@ test('Профиль обновляет автоматическую надба�
  await expect(page.locator('.profile-value')).toContainText(/23\s*397,50/)
 })
 
-test('Обычный пенсионный зачёт не подставляет зачёт для надбавки',async({page})=>{
+test('Календарный зачёт предлагается автоматически и его можно отменить',async({page})=>{
  await page.evaluate(()=>{startWizard(true);draft={agency:'Минобороны',kind:'Служба по контракту',start:'2018-01-01',end:'2018-12-31',ongoing:false};jumpW(6)})
  await page.locator('#wiz [data-v="normal"]').click()
+ expect(await page.evaluate(()=>wp[0].allowfactor)).toBe('1')
+ await page.getByText('Для надбавки по календарю · Уточнить').click()
  await expect(page.locator('#wiz')).toContainText('№ 1074')
  await page.locator('#wiz [data-v="?"]').click()
  expect(await page.evaluate(()=>wp[0].allowfactor)).toBe('')
@@ -640,4 +642,25 @@ test('Уссурийск: пенсионная льгота не определ�
  await page.fill('#wa','20')
  await page.evaluate(()=>nextW())
  expect(await page.evaluate(()=>answers.bonus)).toBe('20')
+})
+
+test('Уссурийск: сразу к периодам и автоматический процент по календарю',async({page})=>{
+ await page.evaluate(()=>{
+  startWizard(false)
+  answers.agency='Минобороны'
+  draft={agency:'Минобороны',kind:'Служба по контракту',start:'2001-01-01',end:'2014-12-31',ongoing:false}
+  jumpW(25)
+ })
+ await page.fill('#wiz .placeQuery','Уссурийск')
+ const place=page.locator('#wiz .placeResults button').filter({hasText:'Приморский край'}).first()
+ await expect(place).toBeEnabled({timeout:15000})
+ await place.click()
+ expect(await page.evaluate(()=>[wz,wp[0].factor,wp[0].allowfactor])).toEqual([1,'1.5','1'])
+ await page.evaluate(()=>afterRegion())
+ await expect(page.locator('#wiz')).toContainText('Надбавка за выслугу по периодам20%')
+ await page.evaluate(()=>{backW();adjustAllowance(0)})
+ await page.locator('#wiz summary').click()
+ await page.locator('#wiz [data-v="1.5"]').click()
+ await page.evaluate(()=>{editW(0);jumpW(6);chooseW('normal')})
+ expect(await page.evaluate(()=>[wp[0].factor,wp[0].allowfactor])).toEqual(['1','1.5'])
 })
