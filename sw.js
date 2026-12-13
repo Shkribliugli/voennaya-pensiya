@@ -1,4 +1,4 @@
-const CACHE='vp-150-beta8-20261213-federal';
+const CACHE='vp-150-beta9-20261213-move';
 const ROOT=new URL('./',self.registration.scope).href;
 const HOME=new URL('index.html',ROOT).href;
 const ASSETS=['index.html','territories.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
