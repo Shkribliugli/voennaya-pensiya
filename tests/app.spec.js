@@ -622,3 +622,22 @@ test('Переезд разделяет сохранение и предел 1,5
  await expect(page.locator('#moveRate')).toHaveValue('')
  await expect(page.locator('#region')).toHaveValue('1,8')
 })
+
+test('Уссурийск: пенсионная льгота не определяет надбавку к окладам',async({page})=>{
+ await page.evaluate(()=>{
+  startWizard(false)
+  answers.agency='Минобороны'
+  draft={agency:'Минобороны',kind:'Служба по контракту',start:'2010-01-01',end:'2010-12-31',ongoing:false,servicePlace:'Уссурийск · Приморский край',factor:'1.5'}
+  jumpW(7)
+ })
+ const wiz=page.locator('#wiz')
+ await expect(wiz).toContainText('18 месяцев для пенсии и 12 месяцев для надбавки')
+ await expect(wiz.locator('[data-v="1.5"]')).toBeHidden()
+ await wiz.getByText('Не знаю - укажу процент позже').click()
+ expect(await page.evaluate(()=>[wp[0].factor,wp[0].allowfactor])).toEqual(['1.5',''])
+ await page.evaluate(()=>afterRegion())
+ await expect(wiz).toContainText('Если указано 20%, введите 20')
+ await page.fill('#wa','20')
+ await page.evaluate(()=>nextW())
+ expect(await page.evaluate(()=>answers.bonus)).toBe('20')
+})
