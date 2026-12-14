@@ -870,9 +870,9 @@ function localPoint(label){
 }
 function rateText(point){return String(districtRates[point]).replace('.',',')}
 function savedResidence(value){
- if(!value||value!==answers.home||!answers.region)return ''
+ if(!value||value!==answers.home)return ''
  const k=Number(String(answers.region).replace(',','.'))
- if(!(k>=1&&k<=3))return ''
+ if(!(k>=1&&k<=3))return `<p>${escW(value)}<br>На следующем шаге уточните коэффициент.</p><button class="full" onclick="nextW()">Далее</button>`
  const rate=answers.localPoint==null?'Коэффициент вручную':k===1?'Без повышения':'Районный коэффициент'
  return `<p>${escW(value)}<br>${rate} · ${k.toLocaleString('ru-RU')}</p><button class="full" onclick="afterRegion()">Далее</button>`
 }

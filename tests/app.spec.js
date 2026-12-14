@@ -803,13 +803,17 @@ test('Сохранённое место проживания позволяет 
   startWizard(false)
   answers.home=label
   answers.localPoint=localPoint(label)
-  answers.region=rateText(answers.localPoint)
+  answers.region=''
   jumpW(11)
  },home)
  await page.reload()
  await page.evaluate(()=>{startWizard(false);jumpW(11)})
  const next=page.locator('#savedResidence button')
  await expect(page.locator('#wa')).toHaveValue(home)
+ await next.click()
+ expect(await page.evaluate(()=>wz)).toBe(12)
+ await page.fill('#wa','1,3')
+ await page.evaluate(()=>{nextW();backW();backW()})
  await expect(page.locator('#savedResidence')).toContainText('1,3')
  await next.click()
  expect(await page.evaluate(()=>[15,24].includes(wz))).toBe(true)
