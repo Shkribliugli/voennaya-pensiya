@@ -176,6 +176,7 @@ function payBook(agency,type){
  if(military){
   ranks.slice(0,mo?20:19).forEach((name,i)=>titles.push([name,amounts[i]]))
   if(mo)tariffs.forEach((v,i)=>posts.push([(i+1)+' разряд',v]))
+  if(agency==='ФСБ')posts.push(['Радист / техник / инструктор',24359])
   for(const [name,base] of federalPosts[agency]||[])posts.push([name,indexed2025(base)])
  }else if(agency==='ФССП'){
   // Приложение 2 к постановлению № 1 уже учитывает повышения 2018 и 2019 годов.
@@ -196,7 +197,7 @@ function payBook(agency,type){
  }
  const note=source?'Справочно на 01.10.2025 (постановление № '+source+'). Индексация 2026 года не учтена. Сверьте суммы с расчётным листком.':'Оба оклада введите по расчётному листку.'
  if(agency==='ФССП')return {titles,posts,note:note+' Должностной оклад введите по документам с учётом места службы. Повторно прибавлять 10% не нужно.'}
- if(federalPosts[agency])return {titles,posts,note:note+' Для военнослужащих по контракту. Если должность или подразделение не совпадает, введите оклад вручную.'}
+ if(federalPosts[agency])return {titles,posts,note:note+(agency==='ФСБ'?' Оклад 24 359 ₽ добавлен отдельно по данным пользователя. Сверьте его с денежным аттестатом.':'')+' Для военнослужащих по контракту. Если должность или подразделение не совпадает, введите оклад вручную.'}
  return {titles,posts,note:note+(posts.length&&!mo?' Выберите территорию службы. Если должности нет в списке, введите оклад вручную.':'')}
 }
 function payOptions(rows){

@@ -538,6 +538,9 @@ test('ФСБ и ФСО используют отдельные должност�
  await page.evaluate(()=>go('pension'))
  await page.selectOption('#agency','ФСБ')
  await page.selectOption('#rankselect','14331')
+ await page.selectOption('#tariff','24359')
+ await expect(page.locator('#tariff option:checked')).toContainText('Радист / техник / инструктор')
+ await expect(page.locator('#post')).toHaveValue('24359')
  await page.selectOption('#tariff','25791')
  await expect(page.locator('#tariff option:checked')).toContainText('Радиотехник')
  await expect(page.locator('#post')).toHaveValue('25791')
@@ -784,4 +787,12 @@ test('После выгрузки копии напоминание скрыва
  expect(await page.evaluate(()=>backupPrompt())).toBe('')
  await page.clock.setFixedTime(new Date('2027-01-13T05:00:00Z'))
  expect(await page.evaluate(()=>backupPrompt())).toContain('Скачать копию')
+})
+
+test('Оклад радиста, техника и инструктора в мастере ФСБ',async({page})=>{
+ await page.evaluate(()=>{startWizard(false);answers.agency='ФСБ';jumpW(9)})
+ await expect(page.locator('#wa option[value="24359"]')).toContainText('Радист / техник / инструктор')
+ await page.selectOption('#wa','24359')
+ await page.evaluate(()=>nextW())
+ expect(await page.evaluate(()=>answers.post)).toBe('24359')
 })
