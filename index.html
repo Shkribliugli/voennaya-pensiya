@@ -207,7 +207,7 @@ function payOptions(rows){
  const grades=rows.some(([name])=>/^\d+ разряд$/.test(name))
  for(const [name,value] of rows){
   const grade=/^\d+ разряд$/.test(name)
-  const opt=new Option(grade?name:name+(typeof value==='number'?' - '+money(value):' · оклад вручную'),value)
+  const opt=new Option(grade?name+' - '+value.toLocaleString('ru-RU')+' ₽':name+(typeof value==='number'?' - '+money(value):' · оклад вручную'),value)
   if(grades&&!grade)other.append(opt)
   else options.push(opt)
  }
