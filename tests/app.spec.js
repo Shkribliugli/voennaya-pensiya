@@ -709,3 +709,28 @@ test('Срочная служба в Минобороны и два контра
  await expect(page.locator('#wiz')).toContainText('Надбавка за выслугу по периодам20%')
  expect(await page.evaluate(()=>restoreAllowance({...wp[1],allowfactor:'',allowanceUnknown:true}).allowfactor)).toBe('')
 })
+
+test('Прогноз ФСБ в рублях сохраняется после перезапуска до 20 лет выслуги',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-14T05:00:00Z'))
+ await page.evaluate(()=>{
+  startWizard(false)
+  const contract={agency:'ФСБ',kind:'Служба по контракту',factor:'1.5',allowfactor:'1'}
+  wp=[{agency:'Минобороны',kind:'Срочная служба',start:'2009-10-10',end:'2010-10-10',factor:'1',allowfactor:'1'},
+   {...contract,start:'2011-05-30',end:'2017-05-30'},
+   {...contract,start:'2020-04-20',ongoing:true,end:''}]
+  answers={agency:'ФСБ',rank:'10000',post:'30000',coef:'100',region:'1'}
+  commitW()
+ })
+ for(const reload of [false,true]){
+  if(reload)await page.reload()
+  await expect(page.locator('#eligible')).not.toBeChecked()
+  await expect(page.locator('.profile')).toContainText('Предварительная оценка')
+  await expect(page.locator('.profile-value')).toContainText('19 лет 11 месяцев 25 дней')
+  await expect(page.locator('.scenario div:nth-child(2) b')).toHaveText(['До 20 лет','25 440,00 ₽','28 000,00 ₽','31 000,00 ₽','35 500,00 ₽'])
+ }
+ await page.evaluate(()=>{$('bonus').value='';renderDashboard()})
+ await expect(page.locator('.comparison progress')).toHaveCount(4)
+ await page.evaluate(()=>{$('rank').value='';renderDashboard()})
+ await expect(page.locator('.comparison progress')).toHaveCount(0)
+ await expect(page.locator('#dashboard')).toContainText('Проверьте оклады')
+})

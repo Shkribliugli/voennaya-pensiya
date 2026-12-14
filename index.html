@@ -287,16 +287,29 @@ function servicePlan(ps,now){
  }
 }
 
-function profilePay(start){
- if($('mode').value!=='service'||!$('eligible').checked)return null
+function profilePay(start,issue={}){
+ const fail=reason=>{issue.reason=reason;return null}
+ if($('mode').value!=='service')return fail('Для смешанного стажа используйте отдельный расчёт.')
+ const preview=!$('eligible').checked
+ const military=supportsAllowance($('agency').value)
+ if(preview&&!military)return fail('Проверьте применимость общей формулы в разделе «Моя пенсия».')
+ const auto=military&&!$('manualbonus').checked
+ let reason='Проверьте оклады по должности и званию в разделе «Моя пенсия».'
  try{
-  const [p,r,b,c,k]=['post','rank','bonus','coef','region'].map(id=>num($(id).value))
-  if(p+r<=0||b>100||!c||c>100||k<1||k>3)return null
-  const auto=supportsAllowance($('agency').value)&&!$('manualbonus').checked
-  if(auto&&start.bonusDays===null)return null
+  const p=num($('post').value),r=num($('rank').value)
+  if(p+r<=0)return fail(reason)
+  reason='Уточните стаж для надбавки или укажите её процент в разделе «Моя пенсия».'
+  if(auto&&start.bonusDays===null)return fail(reason)
+  const b=auto?bonusRate(Math.floor(start.bonusDays/360)):num($('bonus').value)
+  if(b>100)return fail(reason)
+  reason='Проверьте долю денежного довольствия и районный коэффициент в разделе «Моя пенсия».'
+  const c=num($('coef').value),k=num($('region').value)
+  if(!c||c>100||k<1||k>3)return fail(reason)
+  reason='Проверьте доплаты в разделе «Моя пенсия».'
   extraTotal(k)
-  return {p,r,b,c,k,auto}
- }catch{return null}
+  const savedBonus=auto&&$('bonus').value.trim()?Number($('bonus').value):null
+  return {p,r,b,c,k,auto,preview,savedBonus}
+ }catch{return fail(reason)}
 }
 
 function scenario(row,pay){
@@ -342,7 +355,7 @@ function comparison(plan,pay){
  const peak=Math.max(0,...points.map(row=>row.amount||0))
  const base=points[0].amount
  return `<div class="card comparison"><h2>Когда увольняться?</h2>
- <small>Пенсия в месяц при продолжении службы в тех же условиях.</small>
+ <small>${pay?'Ориентировочная пенсия в месяц при продолжении службы в тех же условиях.':'Пока показан только процент пенсии.'}</small>
  ${points.map((row,i)=>{
   const n=horizons[i]
   const delta=base===null||!i?'':row.amount===base?'Без изменений':'+'+money(row.amount-base)
@@ -466,20 +479,21 @@ function renderDashboard(){
  }
  try{
   const now=date(today()),plan=servicePlan(ps,now),x=plan.start
-  const pay=profilePay(x)
+  const issue={},pay=profilePay(x,issue)
   const current=scenario(x,pay)
   const progress=Math.min(100,x.w/72)
   const header=plan.active?'Пенсия при увольнении сегодня':'Оценка по завершённым периодам'
   const value=current.amount!==null?money(current.amount):displayDays(x.w)
   el.innerHTML=`<div class="hero profile">
    <small>Мой профиль · ${profileDate(now)}</small>
+   ${pay?.preview?'<small>Предварительная оценка по общей формуле. Проверьте её применимость в разделе «Моя пенсия».</small>':''}
    <h1>${current.amount!==null?header:'Пенсионная выслуга'}</h1>
    <div class="gold profile-value">${value}</div>
    ${current.amount!==null?line('Для пенсии',displayDays(x.w)):''}
    ${line('Календарная',displayDays(x.cal))}
    ${line('Для надбавки',x.bonusDays===null?'Нужно уточнить':displayDays(x.bonusDays))}
    ${pay?line(pay.auto?'Надбавка по периодам':'Надбавка вручную',current.bonus+'%'):''}
-   ${pay?.auto&&pay.b!==current.bonus?'<small>В расчёте пенсии сохранено '+pay.b+'%. Для прогноза используем выслугу по текущим периодам. Проверьте данные в разделе «Моя пенсия».</small>':''}
+   ${pay?.auto&&pay.savedBonus!==null&&pay.savedBonus!==current.bonus?'<small>В расчёте пенсии сохранено '+pay.savedBonus+'%. Для прогноза используем выслугу по текущим периодам. Проверьте данные в разделе «Моя пенсия».</small>':''}
    ${x.bonusDays===null?'<small>Для автоматической надбавки нужны периоды военной службы в Минобороны, ФСБ или ФСО с отдельным зачётом. Можно указать процент вручную в разделе «Моя пенсия».</small>':''}
    ${ps.some(p=>p.allowfactor&&factorValue(p.allowfactor)>1)?'<small>Проверьте льготный зачёт для надбавки по кадровому расчёту. Пенсионная льгота его не подтверждает.</small>':''}
    ${x.pct?line('Пенсионный процент',x.pct+'%'):`<progress max="100" value="${progress}" aria-label="До 20 лет выслуги"></progress>
@@ -487,7 +501,7 @@ function renderDashboard(){
    <div class="actions"><button onclick="go('service')">Мои периоды</button><button class="secondary" onclick="go('pension')">Моя пенсия</button></div>
    <button class="secondary full" onclick="startWizard(false)">Пошаговый расчёт</button>
    </div>
-   ${!pay?`<p class="notice">${$('mode').value==='mixed'?'Для смешанного стажа используйте отдельный расчёт.':'Для прогноза в рублях проверьте оклады, надбавку и применимость общей формулы.'}</p>`:''}
+   ${!pay?`<p class="notice">${issue.reason}</p>`:''}
    ${plan.active?`${milestones(plan,pay)}${comparison(plan,pay)}`:'<p class="notice">Для сравнения дат отметьте «Продолжаю служить» в текущем периоде, если служба продолжается.</p>'}
    ${pay&&(x.pct||plan.threshold)?`<details class="card"><summary>Что изменится при переезде?</summary>
    <p>Оценка ${x.pct?'по текущей выслуге':'на дату достижения 20 лет'}. Исходный коэффициент ${String(pay.k).replace('.',',')}.</p>
@@ -548,7 +562,7 @@ function chooseW(v){if(wz===0){if(v==='other'){go('pension');return}wz=1}else if
 function nextW(){try{let v=$('wa')?.value||'';switch(wz){case 1:if(!wp.length)return;wz=only?14:8;break;case 3:date(v);if(v>today())throw Error('Дата не может быть в будущем.');draft.start=v;wz=4;break;case 5:date(v);if(v<draft.start||v>today())throw Error('Проверьте дату окончания.');draft.end=v;wz=6;break;case 8:$('rankselect').value=v;if(v)$('rank').value=v;wz=9;break;case 9:$('tariff').value=v;if(v)$('post').value=v;wz=10;break;case 10:num(v);num($('wr').value);$('post').value=v;$('rank').value=$('wr').value;if($('tariff').value!==v)$('tariff').value='';if($('rankselect').value!==$('wr').value)$('rankselect').value='';wz=11;break;case 11:answers.home=v;wz=12;break;case 12:if(num(v)<1||num(v)>3)throw Error('Проверьте значение.');answers.region=v;wz=13;break;case 24:if(($('wnot').checked&&Number($('wdep').value)||$('wvet').checked||$('wcare').checked)&&!num($('wsocial').value||'0'))throw Error('Укажите подтверждённый расчётный размер пенсии.');$('socialBase').value=$('wsocial').value;$('notWorking').checked=$('wnot').checked;$('dependents').value=$('wdep').value;syncDependents();$('veteran').checked=$('wvet').checked;$('care').checked=$('wcare').checked;saveForm();jumpW(14);break;case 15:if(num(v)>100)throw Error('Проверьте процент.');answers.bonus=v;wz=14;break;}drawW()}catch(e){errW(e)}}
 function backW(){wz=({1:0,2:1,3:2,4:3,5:4,6:draft.ongoing?4:5,7:6,8:1,9:8,10:9,11:10,12:11,13:12,15:13,14:only?1:15})[wz]||0;drawW()}
 function resultW(){try{let unknown=wp.some(p=>p.factor==='?');let rows=wp.map(p=>({...p,factor:p.factor==='?'?'1':p.factor}));let x=dashboardStats(rows,date(today()));let a=allowanceStats(rows);let b=answers.bonus!==''&&answers.bonus!=null?num(answers.bonus):a===null?null:bonusRate(Math.floor(a/360));let html=line('Фактически прослужили (оценка)',displayDays(x.cal))+line('Выслуга для пенсии',unknown?'Нужно уточнить льготы':displayDays(x.w))+line('Выслуга для надбавки',a===null?'Нужно уточнить':displayDays(a));if(!unknown)html+=line('До 20 лет',x.w>=7200?'Порог достигнут':x.target?countdown(date(today()),x.target):'Нет текущего периода');if(!only){if(!unknown&&b!==null&&answers.region&&answers.coef){let v=pensionMath(num($('post').value),num($('rank').value),b,pctService(Math.max(20,Math.floor(x.w/360))),num(answers.coef),num(answers.region));html+=`<div class="hero"><small>${x.w<7200?'Оценка при достижении 20 лет':'Предполагаемая пенсия'}</small><div class="amount">${money(v)}</div></div>`}else html+='<p class="notice">Для суммы пенсии нужно уточнить недостающие данные.</p>'}html+='<p class="muted">Предварительный расчёт. Льготы, методика и коэффициенты требуют подтверждения. Не означает назначения пенсии.</p>';if(!unknown)html+='<button class="full" onclick="commitW()">Сохранить мои данные</button>';else html+='<button class="secondary full" onclick="wz=1;drawW()">Уточнить периоды</button>';return html}catch(e){return '<p class="error">'+escW(e.message)+'</p><button class="secondary full" onclick="wz=1;drawW()">Проверить периоды</button>'}}
-function commitW(){ $('periods').replaceChildren();wp.forEach(addPeriod);savePeriods();calcService();$('agency').value='Минобороны';syncAgency();$('mode').value='service';toggleMode();setServiceDuration(serviceDays);let a=allowanceStats();$('bonusyears').value=a===null?'':Math.floor(a/360);$('manualbonus').checked=answers.bonus!==''&&answers.bonus!=null;if($('manualbonus').checked)$('bonus').value=answers.bonus;syncBonus();if(!only){$('region').value=answers.region||'';$('coef').value=answers.coef||'';$('coefpreset').value=answers.coef||'';$('eligible').checked=false}saveForm();store('vp_wizard',{answers});go('home')}
+function commitW(){ const confirmed=$('eligible').checked&&$('agency').value===agencyName(answers.agency)&&$('mode').value==='service';$('periods').replaceChildren();wp.forEach(addPeriod);savePeriods();calcService();$('agency').value='Минобороны';syncAgency();$('mode').value='service';toggleMode();setServiceDuration(serviceDays);let a=allowanceStats();$('bonusyears').value=a===null?'':Math.floor(a/360);$('manualbonus').checked=answers.bonus!==''&&answers.bonus!=null;if($('manualbonus').checked)$('bonus').value=answers.bonus;syncBonus();if(!only){$('region').value=answers.region||'';$('coef').value=answers.coef||'';$('coefpreset').value=answers.coef||'';$('eligible').checked=false}saveForm();store('vp_wizard',{answers});go('home')}
 // Beta 2 guided flow. Unverified rules remain explicit.
 function agencyName(value){
  if(value==='МЧС')return 'МЧС (ГПС)'
@@ -690,7 +704,7 @@ function afterRegion(){let a=allowanceRows(wp);jumpW(a&&supportsAllowance(answer
 function chooseW(v){try{switch(wz){case 0:answers.status=v;jumpW(1);break;case 2:draft.kind=v;jumpW(20);break;case 20:draft.agency=v;jumpW(3);break;case 4:draft.ongoing=v==='yes';jumpW(draft.ongoing?6:5);break;case 6:draft.servicePlace='';draft.conditions='';if(v==='north'){jumpW(25)}else if(v==='normal'){draft.factor='1';finishWithAllowance()}else if(v==='known'){jumpW(22)}else{draft.factor='?';draft.allowfactor='';jumpW(21)}break;case 22:draft.servicePlace='';draft.factor=v;finishWithAllowance();break;case 7:draft.allowanceUnknown=v==='?';draft.allowfactor=v==='?'?'':v;finishPeriod();break;case 23:answers.selectedRank=answers.postKey='';answers.agency=v;answers.rankKey='';answers.payType='';answers.bonus='';answers.rank=v===$('agency').value?$('rank').value:'';answers.post=v===$('agency').value?$('post').value:'';jumpW(payTypes[v]?26:payBook(v).titles.length?8:10);break;case 26:answers.selectedRank=answers.postKey='';answers.payType=v;answers.rankKey=answers.rank=answers.post='';jumpW(8);break;case 10:answers.rank='';answers.post='';jumpW(11);break;case 11:answers.home='';answers.localPoint=null;answers.region='';afterRegion();break;case 12:answers.region='';answers.localPoint=null;finishRate();break;case 15:answers.bonus='';jumpW(24);break}}catch(e){errW(e)}}
 function nextW(){try{let v=$('wa')?.value||'';switch(wz){case 1:dashboardStats(wp.map(p=>({...p,factor:p.factor==='?'?'1':p.factor})),date(today()));jumpW(only?14:23);break;case 3:draft.start=readWDate();jumpW(4);break;case 5:draft.end=readWDate();if(draft.end<draft.start)throw Error('Окончание раньше начала.');jumpW(6);break;case 21:draft.conditions=v;finishPeriod();break;case 8:answers.selectedRank=v;answers.rankKey=v.startsWith('manual')?v:'';answers.rank=answers.rankKey?'':v;jumpW(payBook(answers.agency,answers.payType).posts.length?9:10);break;case 9:answers.postKey=v;answers.post=v.startsWith('manual')?'':v;jumpW(answers.agency==='Минобороны'&&v&&answers.rank?11:10);break;case 10:answers.rank=String(num($('wr').value));answers.post=String(num(v));jumpW(11);break;case 11:if(v!==answers.home){answers.region='';answers.localPoint=null}answers.home=v;jumpW(12);break;case 12:if(num(v)<1||num(v)>3)throw Error('Проверьте коэффициент.');answers.region=v;answers.localPoint=null;finishRate();break;case 24:if(($('wnot').checked&&Number($('wdep').value)||$('wvet').checked||$('wcare').checked)&&!num($('wsocial').value||'0'))throw Error('Укажите подтверждённый расчётный размер пенсии.');$('socialBase').value=$('wsocial').value;$('notWorking').checked=$('wnot').checked;$('dependents').value=$('wdep').value;syncDependents();$('veteran').checked=$('wvet').checked;$('care').checked=$('wcare').checked;saveForm();jumpW(14);break;case 15:if(num(v)>100)throw Error('Проверьте процент.');answers.bonus=v;jumpW(24);break}}catch(e){errW(e)}}
 function resultW(){try{let unknown=wp.some(p=>p.factor==='?'||!p.agency),x=dashboardStats(wp.map(p=>({...p,factor:p.factor==='?'?'1':p.factor})),date(today()));let a=allowanceStats(wp);let b=a!==null&&supportsAllowance(answers.agency)?bonusRate(Math.floor(a/360)):answers.bonus?num(answers.bonus):null;let h=line('Календарная выслуга (оценка)',displayDays(x.cal))+line('Пенсионная выслуга',unknown?'Требует уточнения':displayDays(x.w))+line('Выслуга для надбавки',a===null?'Требует уточнения':displayDays(a));if(!unknown)h+=line('До 20 лет',x.w>=7200?'Порог достигнут':x.target?countdown(date(today()),x.target):'Нет текущего периода');if(!only){if(!unknown&&b!==null&&answers.rank&&answers.post){let c=num(answers.coef||'93.59'),k=answers.region?num(answers.region):1;let v=totalP(num(answers.post),num(answers.rank),b,pctService(Math.max(20,Math.floor(x.w/360))),c,k);h+=`<div class="hero"><small>${x.w<7200?'Оценка при достижении 20 лет':'Предполагаемая пенсия'}</small><div class="amount">${money(v)}</div></div>${line('Надбавка за выслугу',b+'%')}${additionalLines(k)}${line('Доля довольствия (сохранённый сценарий)',c+'%')}${placeSummary()}`}else h+='<p class="notice">Для суммы пенсии уточните условия службы, оклады или надбавку.</p>'}return h+'<p class="muted">Предварительный расчёт. Методика дней и нормативные справочники требуют сверки. Дополнительные выплаты учитываются по сохранённым настройкам расширенного расчёта.</p><button class="full" onclick="commitW()">Сохранить данные</button><button class="secondary full" onclick="jumpW(1)">Уточнить периоды</button>'}catch(e){return '<p class="error">'+escW(e.message)+'</p>'}}
-function commitW(){ $('periods').replaceChildren();wp.forEach(addPeriod);savePeriods();calcService();if(!only){$('agency').value=agencyName(answers.agency)||'Минобороны';renderPayBook($('agency').value,answers.payType);syncAgency();$('mode').value='service';toggleMode();$('rank').value=answers.rank||'';$('post').value=answers.post||'';$('rankselect').value=answers.rankKey||(answers.selectedRank===answers.rank?answers.rank:'')||'';$('tariff').value=answers.postKey?.startsWith('manual')||answers.postKey===answers.post?answers.postKey||'':'';$('region').value=answers.region||'1';$('coef').value=answers.coef||'93.59';$('coefpreset').value=$('coef').value.replace(',','.');let a=allowanceStats();$('manualbonus').checked=a===null||!supportsAllowance(answers.agency);$('bonusyears').value=a===null?'':Math.floor(a/360);if($('manualbonus').checked)$('bonus').value=answers.bonus||'';syncBonus();if(serviceDays!==null){setServiceDuration(serviceDays)}$('eligible').checked=answers.agency==='Минобороны'&&serviceDays!==null;saveForm();if($('eligible').checked&&answers.rank&&answers.post&&$('bonus').value!==''){form.dispatchEvent(new Event('submit',{cancelable:true}));if(last){let h=load('vp_history',[]);h.unshift(last);store('vp_history',h)}}}wSave();go('home')}
+function commitW(){ const confirmed=$('eligible').checked&&$('agency').value===agencyName(answers.agency)&&$('mode').value==='service';$('periods').replaceChildren();wp.forEach(addPeriod);savePeriods();calcService();if(!only){$('agency').value=agencyName(answers.agency)||'Минобороны';renderPayBook($('agency').value,answers.payType);syncAgency();$('mode').value='service';toggleMode();$('rank').value=answers.rank||'';$('post').value=answers.post||'';$('rankselect').value=answers.rankKey||(answers.selectedRank===answers.rank?answers.rank:'')||'';$('tariff').value=answers.postKey?.startsWith('manual')||answers.postKey===answers.post?answers.postKey||'':'';$('region').value=answers.region||'1';$('coef').value=answers.coef||'93.59';$('coefpreset').value=$('coef').value.replace(',','.');let a=allowanceStats();$('manualbonus').checked=a===null||!supportsAllowance(answers.agency);$('bonusyears').value=a===null?'':Math.floor(a/360);if($('manualbonus').checked)$('bonus').value=answers.bonus||'';syncBonus();if(serviceDays!==null){setServiceDuration(serviceDays)}$('eligible').checked=(answers.agency==='Минобороны'||confirmed&&supportsAllowance(answers.agency))&&serviceDays!==null;saveForm();if($('eligible').checked&&answers.rank&&answers.post&&$('bonus').value!==''){form.dispatchEvent(new Event('submit',{cancelable:true}));if(last){let h=load('vp_history',[]);h.unshift(last);store('vp_history',h)}}}wSave();go('home')}
 // Public channel username without @. Keep the link hidden until configured.
 const telegramChannel='voennaya_pensiya'
 if(telegramChannel){
