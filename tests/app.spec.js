@@ -835,3 +835,50 @@ test('Разряд зависит от ведомства, оклад подст
   await expect(page.locator('#post')).toHaveValue(pay)
  }
 })
+
+test('Справочная дата не меняет выбранную долю',async({page})=>{
+ const original=await page.inputValue('#coef')
+ await page.locator('#basis summary').click()
+ for(const [day,share,base] of [['2026-03-31','93,59%','Уточните'],['2026-04-01','93,59%','9 424,12'],['2026-10-01','97,34%','9 424,12'],['2027-04-01','97,34%','Уточните'],['2028-01-01','Уточните','Уточните']]){
+  await page.fill('#basisDate',day)
+  await expect(page.locator('#basisValues')).toContainText(share)
+  await expect(page.locator('#basisValues')).toContainText(base)
+ }
+ await expect(page.locator('#coef')).toHaveValue(original)
+})
+
+test('Уход по ст. 45.1 учитывается один раз, с районным коэффициентом',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-14T05:00:00Z'))
+ await page.reload()
+ await calculate(page)
+ await expect(page.locator('#careExtra')).toBeHidden()
+ await page.check('#care')
+ await page.fill('#careExtra','1400,50')
+ await page.fill('#region','1,3')
+ await page.click('#pf [type=submit]')
+ expect(await page.evaluate(()=>last.value)).toBeCloseTo((24333.4+9424.12+1400.5)*1.3)
+ await expect(page.locator('#pres')).toContainText('ст. 45.1')
+ await page.reload()
+ await page.evaluate(()=>{startWizard(false);jumpW(24)})
+ await expect(page.locator('#wCareExtra')).toHaveValue('1400,50')
+ await page.uncheck('#wcare')
+ await expect(page.locator('#wCareExtra')).toHaveValue('')
+ await page.evaluate(()=>nextW())
+ expect(await page.evaluate(()=>extraTotal(1.3))).toBe(0)
+})
+
+test('Территориальные исключения и подтверждение для Приморья',async({page})=>{
+ expect(await page.evaluate(()=>['Кангалассы · Якутск · Республика Саха (Якутия)','Гари · Гаринский · Свердловская область','Покровка · Октябрьский · Приморский край'].map(localPoint))).toEqual([5,9,null])
+ await page.evaluate(()=>{startWizard(false);choosePlace('Покровка · Октябрьский · Приморский край',null)})
+ await page.locator('#primoryeChoices summary').click()
+ await page.locator('#primoryeChoices button').first().click()
+ expect(await page.evaluate(()=>answers.region)).toBe('1,3')
+})
+
+test('Пороги выслуги и отдельные месяцы для надбавки',async({page})=>{
+ expect(await page.evaluate(()=>[19,20,21,31,32].map(y=>{
+  const day=date(y+2000+'-12-31')
+  const s=servicePlan([{agency:'Минобороны',kind:'Служба по контракту',start:'2001-01-01',ongoing:true,factor:'1',allowfactor:'1'}],day).start
+  return [s.pct,bonusRate(Math.floor(s.bonusDays/360))]
+ }))).toEqual([[null,25],[50,30],[53,30],[83,40],[85,40]])
+})
