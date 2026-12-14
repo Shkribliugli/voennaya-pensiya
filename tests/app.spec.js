@@ -539,7 +539,7 @@ test('ФСБ и ФСО используют отдельные должност�
  await page.selectOption('#agency','ФСБ')
  await page.selectOption('#rankselect','14331')
  await page.selectOption('#tariff','24359')
- await expect(page.locator('#tariff option:checked')).toContainText('Радист / техник / инструктор')
+ await expect(page.locator('#tariff option:checked')).toHaveText('6 разряд')
  await expect(page.locator('#post')).toHaveValue('24359')
  await page.selectOption('#tariff','25791')
  await expect(page.locator('#tariff option:checked')).toContainText('Радиотехник')
@@ -791,7 +791,7 @@ test('После выгрузки копии напоминание скрыва
 
 test('Оклад радиста, техника и инструктора в мастере ФСБ',async({page})=>{
  await page.evaluate(()=>{startWizard(false);answers.agency='ФСБ';jumpW(9)})
- await expect(page.locator('#wa option[value="24359"]')).toContainText('Радист / техник / инструктор')
+ await expect(page.locator('#wa option[value="24359"]')).toHaveText('6 разряд')
  await page.selectOption('#wa','24359')
  await page.evaluate(()=>nextW())
  expect(await page.evaluate(()=>answers.post)).toBe('24359')
@@ -823,4 +823,14 @@ test('Сохранённое место проживания позволяет 
  await expect(next).toHaveCount(0)
  await page.locator('#territoryResults button').first().click()
  expect(await page.evaluate(()=>answers.region)).toBe('1,2')
+})
+
+test('Разряд зависит от ведомства, оклад подставляется отдельно',async({page})=>{
+ await page.evaluate(()=>go('pension'))
+ for(const [agency,grade,pay] of [['Минобороны','6 разряд','22926'],['Минобороны','7 разряд','24359'],['ФСБ','6 разряд','24359']]){
+  await page.selectOption('#agency',agency)
+  await expect(page.locator('#postTitle')).toHaveText('Разряд')
+  await page.selectOption('#tariff',{label:grade})
+  await expect(page.locator('#post')).toHaveValue(pay)
+ }
 })
