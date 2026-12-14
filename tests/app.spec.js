@@ -756,3 +756,23 @@ test('Доля довольствия по дате и сохранение ру
  await page.reload()
  await expect(page.locator('#coef')).toHaveValue('97,34')
 })
+
+test('Отчёт о пенсии скачивается как PDF',async({page})=>{
+ await calculate(page)
+ const download=page.waitForEvent('download',{timeout:10000})
+ await page.evaluate(()=>printResult('pension'))
+ const data=await fs.readFile(await (await download).path())
+ expect(data.subarray(0,5).toString()).toBe('%PDF-')
+ expect(data.subarray(-20).toString()).toContain('%%EOF')
+})
+
+test('После выгрузки копии напоминание скрывается на 30 дней',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-14T05:00:00Z'))
+ const download=page.waitForEvent('download')
+ await page.evaluate(()=>exportBackup())
+ await download
+ await page.reload()
+ expect(await page.evaluate(()=>backupPrompt())).toBe('')
+ await page.clock.setFixedTime(new Date('2027-01-13T05:00:00Z'))
+ expect(await page.evaluate(()=>backupPrompt())).toContain('Скачать копию')
+})
