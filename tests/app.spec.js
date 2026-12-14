@@ -682,3 +682,30 @@ test('История службы на узком экране скрывает 
  await card.getByText('Удалить период').click()
  await expect(card).toHaveCount(0)
 })
+
+test('Срочная служба в Минобороны и два контракта ФСБ с перерывом',async({page})=>{
+ await page.setViewportSize({width:390,height:844})
+ await page.clock.setFixedTime(new Date('2026-12-14T05:00:00Z'))
+ await page.evaluate(()=>{
+  const contract={agency:'ФСБ',kind:'Служба по контракту',factor:'1.5',servicePlace:'Уссурийск · Приморский край',allowfactor:''}
+  store('vp_periods',[
+   {agency:'Минобороны',kind:'Срочная служба',start:'2009-10-10',end:'2010-10-10',factor:'1',allowfactor:'1'},
+   {...contract,start:'2011-05-30',end:'2017-05-30'},
+   {...contract,start:'2020-04-20',ongoing:true,end:''}
+  ])
+ })
+ await page.reload()
+ await page.evaluate(()=>{startWizard(false);jumpW(1)})
+ await expect(page.locator('.periodFacts').filter({hasText:'по календарю'})).toHaveCount(3)
+ const back=await page.locator('.wtop button').boundingBox()
+ const progress=await page.locator('.wprogress').boundingBox()
+ expect(progress.y-back.y-back.height).toBeGreaterThanOrEqual(11)
+ const go=page.locator('.historyActions button').last()
+ const rect=await go.boundingBox()
+ expect(rect.y+rect.height).toBeLessThanOrEqual((await page.locator('nav').boundingBox()).y)
+ await go.click()
+ await page.locator('#wiz [data-v="ФСБ"]').click()
+ await page.evaluate(()=>afterRegion())
+ await expect(page.locator('#wiz')).toContainText('Надбавка за выслугу по периодам20%')
+ expect(await page.evaluate(()=>restoreAllowance({...wp[1],allowfactor:'',allowanceUnknown:true}).allowfactor)).toBe('')
+})
