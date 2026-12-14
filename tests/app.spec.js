@@ -733,6 +733,15 @@ test('Прогноз ФСБ в рублях сохраняется после п
  await expect(page.locator('#exitDate')).toHaveValue('2026-12-18')
  await expect(page.locator('#exitResult')).toContainText('24 000,00')
  await expect(page.locator('#dashboard')).toContainText('Перерыв с 11.10.2010')
+ for(const width of [320,390,430]){
+  await page.setViewportSize({width,height:844})
+  const field=await page.locator('#exitDate').boundingBox()
+  const buttons=await page.locator('.quickDates').boundingBox()
+  const label=await page.locator('#exitResult small').boundingBox()
+  expect(Math.abs(field.x-buttons.x)).toBeLessThan(2)
+  expect(Math.abs(field.width-buttons.width)).toBeLessThan(2)
+  expect(label.y-buttons.y-buttons.height).toBeGreaterThanOrEqual(10)
+ }
  await page.locator('#exitDate').fill('2026-12-17')
  await expect(page.locator('#exitResult')).toContainText('Не хватает')
  await page.locator('#exitSlider').press('ArrowRight')
