@@ -753,11 +753,12 @@ case 10:q='Сверьте оклады с расчётным листком';bod
 case 11:
  q='Где будете жить на пенсии?'
  next=false
- body=`<input id="wa" value="${escW(answers.home)}" aria-label="Населённый пункт, район, регион" placeholder="Город или посёлок" oninput="territorySearch()" onfocus="this.select()">
+ body=`<input id="wa" value="${escW(answers.home)}" aria-label="Населённый пункт, район, регион" placeholder="Город или посёлок" oninput="refreshResidence()" onfocus="this.select()">
+ <div id="savedResidence">${savedResidence(answers.home)}</div>
  <small>Выберите место. Для уточнения добавьте район или регион.</small>
  <div id="territoryResults" aria-live="polite"></div>
  <button class="secondary full" onclick="nextW()">Ввести коэффициент вручную</button>
- <button class="secondary full" onclick="chooseW('?')">Пока не знаю — считать без повышения</button>`
+ <button class="secondary full" onclick="chooseW('?')">Пока не знаю - считать без повышения</button>`
  break
 case 12:
  q='Районный коэффициент'
@@ -868,6 +869,19 @@ function localPoint(label){
  return rule.base
 }
 function rateText(point){return String(districtRates[point]).replace('.',',')}
+function savedResidence(value){
+ if(!value||value!==answers.home||!answers.region)return ''
+ const k=Number(String(answers.region).replace(',','.'))
+ if(!(k>=1&&k<=3))return ''
+ const rate=answers.localPoint==null?'Коэффициент вручную':k===1?'Без повышения':'Районный коэффициент'
+ return `<p>${escW(value)}<br>${rate} · ${k.toLocaleString('ru-RU')}</p><button class="full" onclick="afterRegion()">Далее</button>`
+}
+function refreshResidence(){
+ const saved=$('savedResidence')
+ saved.innerHTML=savedResidence($('wa').value)
+ if(saved.childElementCount)$('territoryResults').replaceChildren()
+ else territorySearch()
+}
 function choosePlace(label,point){
  answers.home=label
  answers.region=point===null?'':rateText(point)

@@ -796,3 +796,27 @@ test('Оклад радиста, техника и инструктора в м�
  await page.evaluate(()=>nextW())
  expect(await page.evaluate(()=>answers.post)).toBe('24359')
 })
+
+test('Сохранённое место проживания позволяет сразу продолжить расчёт',async({page})=>{
+ const home='Покровка · Октябрьский · Приморский край'
+ await page.evaluate(label=>{
+  startWizard(false)
+  answers.home=label
+  answers.localPoint=localPoint(label)
+  answers.region=rateText(answers.localPoint)
+  jumpW(11)
+ },home)
+ await page.reload()
+ await page.evaluate(()=>{startWizard(false);jumpW(11)})
+ const next=page.locator('#savedResidence button')
+ await expect(page.locator('#wa')).toHaveValue(home)
+ await expect(page.locator('#savedResidence')).toContainText('1,3')
+ await next.click()
+ expect(await page.evaluate(()=>[15,24].includes(wz))).toBe(true)
+ await page.evaluate(()=>backW())
+ await expect(next).toBeVisible()
+ await page.fill('#wa','Владивосток')
+ await expect(next).toHaveCount(0)
+ await page.locator('#territoryResults button').first().click()
+ expect(await page.evaluate(()=>answers.region)).toBe('1,2')
+})
