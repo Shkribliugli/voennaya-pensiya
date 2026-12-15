@@ -346,6 +346,7 @@ test('Сравнение переезда не изменяет профиль',
   })
   await expect(page.locator('.scenario')).toHaveCount(5)
   await expect(page.locator('.profile-value')).toContainText(/24\s*333,40/)
+ await page.click('nav [data-page="forecast"]')
   await page.getByText('Что изменится при переезде?',{exact:true}).click()
   await page.fill('#moveRate','1,2')
   await expect(page.locator('#moveEstimate')).toContainText(/29\s*200,08/)
@@ -601,6 +602,7 @@ test('Переезд разделяет сохранение и предел 1,5
   addPeriod({start:'2006-01-01',ongoing:true,factor:'1',allowfactor:'1',agency:'Минобороны'})
   go('home')
  })
+ await page.click('nav [data-page="forecast"]')
  await page.getByText('Что изменится при переезде?',{exact:true}).click()
  await page.fill('#movePlace','Москва')
  await page.locator('#movePlaces button').first().click()
@@ -734,7 +736,7 @@ test('Прогноз ФСБ в рублях сохраняется после п
   await expect(page.locator('.profile-value')).toContainText('19 лет 11 месяцев 25 дней')
   await expect(page.locator('.scenario div:nth-child(2) b')).toHaveText(['До 20 лет','25 440,00 ₽','28 000,00 ₽','31 000,00 ₽','35 500,00 ₽'])
  }
- await page.evaluate(()=>go('home'))
+ await page.click('nav [data-page="forecast"]')
  await expect(page.locator('#exitDate')).toHaveValue('2026-12-18')
  await expect(page.locator('#exitResult')).toContainText('24 000,00')
  await expect(page.locator('#dashboard')).toContainText('Перерыв с 11.10.2010')
@@ -950,6 +952,7 @@ async function openAlternative(page){
   answers={agency:'Минобороны',rank:'10000',post:'30000',coef:'100',region:'1'}
   commitW()
  })
+ await page.click('nav [data-page="forecast"]')
  await page.click('#alternative summary')
  await expect(page.locator('#altDelta')).toHaveText('Суммы равны')
 }
@@ -997,6 +1000,7 @@ test('Сравнение с льготной выслугой, районным 
   $('veteran').checked=true
   commitW()
  })
+ await page.click('nav [data-page="forecast"]')
  await page.click('#alternative summary')
  await expect(page.locator('#altPostChoice option[value="24359"]')).toHaveText('6 разряд - 24 359 ₽')
  await page.fill('#altDate','2026-12-14')
@@ -1136,4 +1140,35 @@ test('Сохранение выслуги без суммы и обычной п
  await page.getByText('Сохранить данные',{exact:true}).click()
  await page.click('#savedNotice button')
  await expect(page.locator('#hist h2')).toHaveText(['Выслуга · 20 лет','26 000,00 ₽'])
+})
+
+test('Прогноз и быстрый расчёт на узком экране',async({page})=>{
+ await page.setViewportSize({width:320,height:780})
+ await openAlternative(page)
+ await page.locator('#trend button').first().click()
+ await expect(page.locator('#trend .big')).toHaveText('27 560,00 ₽')
+ await page.click('#themeToggle')
+ for(const id of ['home','timeline','settings','forecast','quick']){
+  await page.click('nav [data-page="'+id+'"]')
+  await expect(page.locator('#'+id)).toBeVisible()
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
+ }
+ await page.locator('#quick .qrow').filter({hasText:'По должности'}).click()
+ await page.fill('#quickInput','40000')
+ await page.click('#quickApply')
+ await expect(page.locator('#quick .exitTotal')).toHaveText('32 500,00 ₽')
+})
+test('История и копия только выбранного профиля',async({page})=>{
+ await calculate(page)
+ await page.click('#pres button[onclick="saveResult()"]')
+ async function change(id){
+  await page.click('nav [data-page="settings"]')
+  await Promise.all([page.waitForEvent('load'),page.selectOption('#profileChoice',id)])
+  await expect(page.locator('#profileChoice')).toHaveValue(id)
+ }
+ await change('1')
+ expect(await page.evaluate(()=>load('vp_history',[]))).toEqual([])
+ expect(await page.evaluate(()=>backupSnapshot().data.vp_history)).toEqual([])
+ await change('0')
+ expect(await page.evaluate(()=>load('vp_history',[])[0].value)).toBeCloseTo(24333.4)
 })

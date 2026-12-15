@@ -1,0 +1,72 @@
+:root{--accent:#125bd6;--surface:#fff;--ink:#122540;--muted:#526987;--soft:#eaf2ff;--border:#dfe7f1;--page:#f1f5fb;--mint:#e1f7ee;--gain:#08775a}
+html[data-theme=dark]{--accent:#80b5ff;--surface:#15233a;--ink:#f3f7ff;--muted:#abbdd6;--soft:#203a61;--border:#283c56;--page:#0b1425;--mint:#143e3d;--gain:#60e2b2}
+html body,html[data-theme=dark] body{background:var(--page);color:var(--ink)}
+[hidden]{display:none!important}
+body header{background:var(--page);border:0;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;margin:auto;max-width:680px;position:static;color:var(--ink)}
+body header b{font-size:17px;letter-spacing:-.4px}
+#themeToggle{margin:0 0 0 auto;background:var(--surface);color:var(--ink);border-radius:50%;display:grid;place-items:center;width:44px;height:44px;padding:0}
+#themeToggle svg+svg,html[data-theme=dark] #themeToggle svg:first-child{display:none}
+html[data-theme=dark] #themeToggle svg+svg{display:block}
+body main{max-width:680px;padding:2px 16px calc(105px + env(safe-area-inset-bottom))}
+main h1{font-size:27px;letter-spacing:-.8px}
+main h2{font-size:18px;letter-spacing:-.35px}
+body main .card,html[data-theme=dark] main .card{background:var(--surface);color:var(--ink);border:none;box-shadow:0 2px 5px #0e294508;border-radius:20px;margin:12px 0;padding:17px}
+main .line{align-items:center}
+body nav{max-width:680px;margin:auto;gap:0;padding:8px 0 calc(10px + env(safe-area-inset-bottom));background:var(--surface);border-color:var(--border)}
+body nav button,body nav button.active{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;font-weight:600;min-width:0;font-size:12px;padding:0;margin:0;min-height:48px;background:var(--surface)!important}
+body nav button svg,body nav button.active svg{color:inherit;width:23px;height:23px;margin:0}
+.summit,#intro{background:linear-gradient(115deg,#113e98 3%,#1d62d2 57%,#629fe9);isolation:isolate;border-radius:21px;padding:20px;color:white;overflow:hidden;position:relative;text-align:left;font-size:15px}
+.scenery{position:absolute;inset:auto 0 0;width:100%;height:100%;z-index:-1}
+#intro .scenery{opacity:.42}
+#intro h1,#intro p{color:white}
+#intro button{background:white;color:#103e94}
+#intro button.secondary{background:#123a90;color:white}
+.big,.summit .profile-value{font-size:clamp(28px,8.5vw,37px);letter-spacing:-1.2px;font-weight:750;line-height:1.15;margin:8px 0 14px;overflow-wrap:anywhere}
+.summit .profile-value{color:white}
+.summit button{display:inline-flex;align-items:center;gap:6px;border-radius:25px;padding:8px 14px;background:#082c7170;color:white;border:1px solid #fff5;font-size:14px;min-height:40px;margin:0}
+.profileLink,.sectionTitle button,.shortcuts button{display:flex;align-items:center;gap:7px;background:none;color:var(--accent);font-size:14px;margin:0;padding:0}
+.profileLink{min-height:34px;margin-bottom:8px}
+.spread,.shortcuts,.sectionTitle,.qrow,.event,.segments,#settings .card button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.summaryCard{font-size:15px}
+.summaryCard .line{border-top:1px solid var(--border);border-bottom:0;margin-top:12px;padding:10px 0 0}
+.summaryCard details{margin:4px 0 -10px}
+.summaryCard summary{color:var(--accent);font-size:14px}
+.tenure,.summaryCard .profile-value{font-size:21px;letter-spacing:-.6px;font-weight:bold;margin:8px 0;color:var(--ink)}
+.badge,.tile,.stamp{display:inline-flex;align-items:center;justify-content:center;background:var(--soft);color:var(--accent);border-radius:12px;padding:8px;flex-shrink:0}
+.badge{font-size:12px;padding:5px 9px;border-radius:9px;font-weight:650}
+.badge:not(.blue){background:var(--mint);color:var(--gain)}
+.track{height:8px;border-radius:8px;margin:12px 0 8px;overflow:hidden;background:var(--soft)}
+.track i{display:block;height:100%;background:linear-gradient(90deg,#2c6af0,#50b2ff);border-radius:8px}
+.shortcuts{margin:16px -3px 8px;gap:0}
+.shortcuts button{flex-direction:column;flex:1;color:var(--ink);font-size:13px;font-weight:600}
+.shortcuts .tile{padding:13px;background:var(--surface);border-radius:17px}
+.sectionTitle h2,.totals b,#editSheet h2{margin:0}
+#home .rows,#quick .rows{padding:3px 15px;margin-top:4px}
+#quick h2{margin:20px 0 8px}
+.qrow,.event,#settings .card button{width:100%;font-size:15px;min-height:52px;padding:9px 0;color:var(--ink);border-radius:0;text-align:left;background:none;margin:0;font-weight:450}
+.qrow+.qrow,.event+.event,#settings .card button+button{border-top:1px solid var(--border)}
+.qrow b{margin-left:auto;text-align:right;font-size:14px;max-width:58%;overflow-wrap:anywhere}
+.qrow svg,.event>svg,#settings .card button>svg{flex-shrink:0;color:var(--muted)}
+.event,#settings .card button{justify-content:flex-start;font-weight:600}
+.event>svg,#settings .card button>svg{margin-left:auto}
+.event small,.totals b,.periodLink small{display:block;margin-top:4px;font-weight:400;font-size:13px}
+.stamp{flex-direction:column;font-size:17px;width:48px;padding:5px}
+.stamp small{color:inherit!important;font-size:11px;margin:0;font-weight:bold}
+.totals div{flex:1}
+.totals b{font-size:17px;font-weight:650}
+.totals div+div{padding-left:12px;border-left:1px solid var(--border)}
+.timeline{margin:18px 0 0 8px;border-left:2px solid var(--border);padding-left:20px}
+#timeline .periodLink{position:relative;width:100%;text-align:left;font-size:16px;padding:15px}
+.periodLink p{font-size:14px;font-weight:400;margin:6px 0 10px}
+.periodLink:before,.gap:before{content:'';position:absolute;top:17px;left:-30px;width:10px;height:10px;border:3px solid var(--page);background:var(--accent);border-radius:50%}
+.gap{position:relative;padding:6px 0;color:var(--muted);font-size:13px}
+.gap:before{background:var(--muted);top:8px}
+.segments{padding:4px;background:var(--page);border-radius:12px;margin:15px 0}
+.segments button{flex:1;padding:2px;font-size:14px;min-height:38px;background:none;color:var(--muted);margin:0}
+.segments button[aria-pressed=true]{color:var(--accent);background:var(--surface);box-shadow:0 1px 5px #0e294518}
+#trend>svg{max-height:210px}
+#editSheet{width:min(94vw,440px);padding:20px;background:var(--surface);color:var(--ink);border:0;border-radius:20px}
+#editSheet::backdrop{background:#07122699}
+#editSheet select{max-width:100%}
+@media(max-width:365px){body main{padding-inline:10px}body nav button,body nav button.active,.shortcuts button{font-size:11px}.qrow{font-size:14px}.qrow b{font-size:13px}.summaryCard .spread{flex-wrap:wrap}.summit .big{font-size:26px}}
+#intro{margin-bottom:14px}#intro button+button{margin-top:10px}
