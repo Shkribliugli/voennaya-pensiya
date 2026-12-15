@@ -907,6 +907,7 @@ test('Из результата можно изменить оклады, доп
  await page.selectOption('#wa','24359')
  await page.click('#wiz [onclick="nextW()"]')
  await expect(page.locator('#wiz .amount')).toContainText('25 349,07')
+ await expect(page.locator('[data-edit="9"]')).toContainText('7 разряд · 24 359 ₽')
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
 })
 test('Отмена смены ведомства и редактирования периодов восстанавливает расчёт',async({page})=>{
