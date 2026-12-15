@@ -1109,3 +1109,31 @@ test('Совместимость с незашифрованной копией 
  await expect(page.locator('#post')).toHaveValue('24359')
  expect(await page.evaluate(()=>[localStorage.vp_theme,periods()[0].agency,load('vp_history',[])[0].value])).toEqual(['dark','ФСБ',25800])
 })
+
+test('Сохранить данные добавляет именно показанный прогноз ФСБ без подтверждения права',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-14T05:00:00Z'))
+ await page.evaluate(()=>{
+  startWizard(false)
+  wp=[{agency:'ФСБ',kind:'Служба по контракту',start:'2014-01-01',ongoing:true,end:'',factor:'1.5',allowfactor:'1'}]
+  answers={agency:'ФСБ',rank:'10000',post:'24359',coef:'97.34',region:'1,3'}
+  jumpW(14)
+ })
+ const amount=await page.locator('#wiz .amount').innerText()
+ await page.getByText('Сохранить данные',{exact:true}).click()
+ await expect(page.locator('#eligible')).not.toBeChecked()
+ await page.click('#savedNotice button')
+ await expect(page.locator('#hist h2')).toHaveText(amount)
+ await expect(page.locator('#hist')).toContainText('Прогноз · ФСБ')
+ await page.reload()
+ await page.evaluate(()=>go('history'))
+ await expect(page.locator('#hist h2')).toHaveText(amount)
+ await expect(page.locator('#hist details')).toContainText('Районный коэффициент: 1,3')
+})
+test('Сохранение выслуги без суммы и обычной пенсии без дублирования',async({page})=>{
+ await openEstimate(page)
+ await page.getByText('Сохранить данные',{exact:true}).click()
+ await page.evaluate(()=>{startWizard(true);jumpW(14)})
+ await page.getByText('Сохранить данные',{exact:true}).click()
+ await page.click('#savedNotice button')
+ await expect(page.locator('#hist h2')).toHaveText(['Выслуга · 20 лет','26 000,00 ₽'])
+})
