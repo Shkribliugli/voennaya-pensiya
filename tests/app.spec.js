@@ -114,6 +114,7 @@ test('Повторное открытие и расчёт без сети', asyn
     // A worker can activate before the initial document is controlled.
     await page.reload()
     expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+    await checkRefill(page)
     await context.setOffline(true)
     await page.reload()
     await checkOfflineApp(page)
@@ -131,6 +132,7 @@ test('Повторное открытие и расчёт без сети', asyn
     expect(port).toBeGreaterThan(0)
     await page.goto('https://127.0.0.1:'+port+'/')
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller,null,{timeout:12000})
+    await checkRefill(page)
   } finally {
     if (server.exitCode === null && server.signalCode === null) {
       const stopped = once(server,'exit')
@@ -1082,17 +1084,28 @@ test('Отмена удаления периода в расширенном р�
  await page.getByText('Вернуть удалённый период',{exact:true}).filter({visible:true}).click()
  expect(await page.evaluate(()=>wp[0].start)).toBe('2001-01-01')
 })
-test('Справочник восстанавливается после очистки кэша и снова доступен без сети',async({page,context,browserName})=>{
- test.skip(browserName==='webkit','В WebKit автономный режим проверяется остановкой сервера')
- await page.evaluate(async()=>{await navigator.serviceWorker.ready})
- await page.reload()
+test('Справочник восстанавливается после очистки кэша',async({page})=>{
+ await page.waitForFunction(()=>!!navigator.serviceWorker?.controller,null,{timeout:15000})
+ await checkRefill(page)
+})
+async function checkRefill(page){
  expect(await page.evaluate(async()=>{
-  const cache=await caches.open((await caches.keys()).find(k=>k.startsWith('vp-190-')))
+  const cache=await caches.open((await caches.keys()).find(k=>k.startsWith('vp-')))
   const url=new URL('territories.js',location.href)
   await cache.delete(url.href)
   const response=await fetch(url.href+'?refresh=1')
   return response.ok&&!!(await cache.match(url.href))
  })).toBe(true)
- await context.setOffline(true)
- expect(await page.evaluate(async()=>(await fetch('./territories.js?offline=1')).ok)).toBe(true)
+}
+test('Совместимость с незашифрованной копией 1.8.0',async({page})=>{
+ const old={format:'voennaya-pensiya-backup',schema:1,version:'1.8.0',data:{
+  vp_theme:'dark',vp_wizard:null,vp_form11:{post:'24359',rank:'10000',care:false},
+  vp_periods:[{agency:'ФСБ',kind:'Служба по контракту',start:'2010-01-01',end:'2021-12-31',ongoing:false,factor:'1.5',allowfactor:'1'}],
+  vp_history:[{agency:'ФСБ',value:25800,mode:'service',date:'01.01.2026'}]
+ }}
+ const reload=page.waitForEvent('load')
+ await page.locator('#backupFile').setInputFiles({name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))})
+ await reload
+ await expect(page.locator('#post')).toHaveValue('24359')
+ expect(await page.evaluate(()=>[localStorage.vp_theme,periods()[0].agency,load('vp_history',[])[0].value])).toEqual(['dark','ФСБ',25800])
 })
