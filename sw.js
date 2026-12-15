@@ -1,4 +1,4 @@
-const CACHE='vp-180-stable-1';
+const CACHE='vp-190-stable-1';
 const ROOT=new URL('./',self.registration.scope).href;
 const HOME=new URL('index.html',ROOT).href;
 const ASSETS=['index.html','territories.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
@@ -12,6 +12,13 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await self.clients.claim();
  await Promise.all((await caches.keys()).filter(k=>k.startsWith('vp-')&&k!==CACHE).map(k=>caches.delete(k)));
 })()));
+async function refill(cache,url){
+ const response=await fetch(url,{cache:'reload'})
+ if(response.ok&&!response.redirected){
+  try{await cache.put(url,response.clone())}catch{}
+ }
+ return response
+}
 self.addEventListener('fetch',event=>{
  const req=event.request;
  if(req.method!=='GET'||!req.url.startsWith(ROOT))return;
@@ -20,8 +27,14 @@ self.addEventListener('fetch',event=>{
    const cache=await caches.open(CACHE);
    const saved=await cache.match(HOME)||await cache.match(ROOT);
    if(saved)return saved;
-   try{return await fetch(req)}catch{return new Response('<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="background:white;color:#192b43;font:18px sans-serif;padding:24px">Нет сохранённой копии приложения. Подключитесь к интернету и откройте приложение повторно.</body></html>',{headers:{'Content-Type':'text/html; charset=utf-8'}})}
+   try{return await refill(cache,HOME)}catch{return new Response('<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="background:white;color:#192b43;font:18px sans-serif;padding:24px">Нет сохранённой копии приложения. Подключитесь к интернету и откройте приложение повторно.</body></html>',{headers:{'Content-Type':'text/html; charset=utf-8'}})}
   })());return;
  }
- event.respondWith((async()=>{const cache=await caches.open(CACHE);return await cache.match(req)||fetch(req)})());
+ const url=new URL(req.url)
+ url.search=''
+ if(!ASSETS.includes(url.href))return
+ event.respondWith((async()=>{
+  const cache=await caches.open(CACHE)
+  return await cache.match(url.href)||refill(cache,url.href)
+ })());
 });
