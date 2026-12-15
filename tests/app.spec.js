@@ -939,3 +939,68 @@ test('Повторный расчёт сохраняет ручные оклад
  await expect(page.locator('#wr')).toHaveValue('10000')
  await expect(page.locator('#wa')).toHaveValue('30000')
 })
+
+async function openAlternative(page){
+ await page.clock.setFixedTime(new Date('2026-12-31T05:00:00Z'))
+ await page.evaluate(()=>{
+  startWizard(false)
+  wp=[{agency:'Минобороны',kind:'Служба по контракту',start:'2007-01-01',ongoing:true,end:'',factor:'1',allowfactor:'1'}]
+  answers={agency:'Минобороны',rank:'10000',post:'30000',coef:'100',region:'1'}
+  commitW()
+ })
+ await page.click('#alternative summary')
+ await expect(page.locator('#altDelta')).toHaveText('Суммы равны')
+}
+test('Сравнение дат и окладов без перезаписи профиля',async({page})=>{
+ await openAlternative(page)
+ const saved=await page.evaluate(()=>JSON.stringify(localStorage))
+ await page.click('#altYear')
+ await expect(page.locator('#altDate')).toHaveValue('2027-12-31')
+ await expect(page.locator('#altDelta')).toHaveText('+1 560,00 ₽')
+ await page.fill('#altPost','40000')
+ await expect(page.locator('#altDelta')).toHaveText('+8 450,00 ₽')
+ await expect(page.locator('#altResult')).toContainText('+6 890,00 ₽')
+ await page.selectOption('#altPostChoice','24359')
+ await page.selectOption('#altRankChoice','14331')
+ await expect(page.locator('#altPost')).toHaveValue('24359')
+ await expect(page.locator('#altRank')).toHaveValue('14331')
+ await page.click('.altButtons button:first-child')
+ await expect(page.locator('#altDelta')).toHaveText(/[-−]851,50\s*₽/)
+ expect(await page.evaluate(()=>JSON.stringify(localStorage))).toBe(saved)
+ await page.click('#alternative button.full')
+ await expect(page.locator('#altDelta')).toHaveText('Суммы равны')
+ await expect(page.locator('#altPost')).toHaveValue('30000')
+})
+test('Сравнение на телефоне и неполные данные',async({page})=>{
+ await page.setViewportSize({width:320,height:740})
+ await openAlternative(page)
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
+ await page.fill('#altPost','')
+ await expect(page.locator('#altDelta')).toHaveCount(0)
+ await page.fill('#altPost','31000,50')
+ await expect(page.locator('#altDelta')).toHaveText('+650,33 ₽')
+ await page.fill('#altDate','2026-12-30')
+ await expect(page.locator('#altDelta')).toHaveCount(0)
+ await page.fill('#altDate','2027-12-31')
+ await page.fill('#exitDate','2027-12-31')
+ await expect(page.locator('#altDelta')).toHaveText('+689,34 ₽')
+})
+test('Сравнение с льготной выслугой, районным коэффициентом и доплатами',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-14T05:00:00Z'))
+ await page.reload()
+ await page.evaluate(()=>{
+  startWizard(false)
+  wp=[{agency:'ФСБ',kind:'Служба по контракту',start:'2014-01-01',ongoing:true,end:'',factor:'1.5',allowfactor:'1'}]
+  answers={agency:'ФСБ',rank:'10000',post:'30000',coef:'100',region:'1,3'}
+  $('veteran').checked=true
+  commitW()
+ })
+ await page.click('#alternative summary')
+ await expect(page.locator('#altPostChoice option[value="24359"]')).toHaveText('6 разряд - 24 359 ₽')
+ await page.fill('#altDate','2026-12-14')
+ await expect(page.locator('#altResult')).toContainText('20 лет')
+ await page.fill('#altDate','2027-12-31')
+ await expect(page.locator('.altRow b').last()).toHaveText('36 087,72 ₽')
+ await page.fill('#exitDate','2026-12-14')
+ await expect(page.locator('#altDelta')).toHaveCount(0)
+})
