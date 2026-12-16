@@ -1242,3 +1242,24 @@ test('Прогноз после командировки и границы пе�
  })
  expect(result).toEqual([675,1215,720,720,541,'Командировка должна быть в пределах периода службы.'])
 })
+
+test('Контраст вариантов ответа и фон навигации в обеих темах',async({page})=>{
+ await page.evaluate(()=>{setTheme('light');startWizard(false);jumpW(0)})
+ await expect(page.locator("#wiz button[data-v]")).toHaveCount(2)
+ for(const button of await page.locator('#wiz button[data-v]').all()){
+  await expect(button).toBeVisible()
+  expect(await button.evaluate(b=>getComputedStyle(b).boxShadow)).not.toBe('none')
+ }
+ const nav=page.locator('nav')
+ const alpha=()=>nav.evaluate(el=>{
+  const color=getComputedStyle(el).backgroundColor
+  return color.startsWith('rgba(')?parseFloat(color.split(',').pop()):1
+ })
+ const glass=await page.evaluate(()=>(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))&&!matchMedia('(prefers-reduced-transparency:reduce)').matches)
+ for(const theme of ['light','dark']){
+  await page.evaluate(t=>{setTheme(t);setGlass('auto')},theme)
+  expect(await alpha()).toBeCloseTo(glass?(theme==='light'?0.41:0.48):1,2)
+  await page.evaluate(()=>setGlass('solid'))
+  expect(await alpha()).toBe(1)
+ }
+})

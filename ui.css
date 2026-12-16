@@ -74,13 +74,13 @@ body nav button svg,body nav button.active svg{color:inherit;width:23px;height:2
 /* Непрозрачная основа работает и без backdrop-filter. */
 :root{
  --sky:radial-gradient(ellipse at 3% 12%,#9ee3ff,transparent 52%),radial-gradient(ellipse at 98% 43%,#c9bdff,transparent 58%),linear-gradient(150deg,#ebf6ff,#e1edff 65%,#c7f5f4);
- --frost:#ffffff9c;--dock:#f8fbffd9;--lens:#aacfff88;--edge:#ffffffe6;
+ --frost:#ffffff9c;--sheet:#f8fbffd9;--dock:#ffffff69;--tab-ink:#213b5d;--tab-active:#003998;--lens:#89bbff99;--edge:#ffffffe6;
  --depth:inset 0 1px 1px var(--edge),inset 0 -1px 1px #6594c52b,0 6px 22px #192f6810,0 1px 3px #1628540d;
  --muted:#415773;--accent:#074fc4;--border:#526e9433
 }
 html[data-theme=dark]{
  --sky:radial-gradient(ellipse at 0 5%,#114c73,transparent 54%),radial-gradient(ellipse at 105% 47%,#3b306c,transparent 52%),linear-gradient(150deg,#09132a,#0a1422 70%,#093345);
- --frost:#14243ca6;--dock:#142238db;--lens:#316cb277;--edge:#d8f4ff4a;
+ --frost:#14243ca6;--sheet:#142238db;--dock:#0919327a;--tab-ink:#e0ebff;--tab-active:#b3dcff;--lens:#165497aa;--edge:#d8f4ff4a;
  --depth:inset 0 1px 1px var(--edge),inset 0 -1px 1px #aedfff20,0 8px 24px #020b202e;
  --muted:#c0d0e7;--accent:#98caff;--border:#adc8ff36
 }
@@ -103,7 +103,8 @@ label[for=glassChoice]{display:block;margin-top:18px}
 .segments{gap:2px}
 body nav{
  bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:620px;
- border:0;border-radius:48px;padding:5px;background:var(--floating,var(--surface))!important;
+ border:0;border-radius:48px;padding:5px;background:var(--bar,var(--surface))!important;
+ -webkit-backdrop-filter:var(--bar-blur,none);backdrop-filter:var(--bar-blur,none);
  box-shadow:var(--depth),0 6px 30px #05153326;isolation:isolate
 }
 body nav:before{
@@ -113,21 +114,22 @@ body nav:before{
 }
 body nav button,body nav button.active{background:none!important;min-height:54px;gap:3px;border-radius:40px}
 body nav button.active svg{color:inherit}
-body nav button.active{font-weight:700}
+body nav button{color:var(--tab-ink)!important}
+body nav button.active{font-weight:700;color:var(--tab-active)!important}
 body main .historyActions{bottom:calc(80px + env(safe-area-inset-bottom))}
 html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  html[data-glass=auto]{
-  --panel:var(--frost);--floating:var(--dock);--selection:var(--lens);--chip:#052a6880;
+  --panel:var(--frost);--floating:var(--sheet);--bar:var(--dock);--bar-blur:saturate(155%) blur(12px);--selection:var(--lens);--chip:#052a6880;
   --blur:saturate(155%) blur(22px);--wall:var(--sky)
  }
 }
 @media(prefers-reduced-transparency:reduce){
- html[data-glass=auto]{--panel:var(--surface);--floating:var(--surface);--selection:var(--soft);--chip:#123a90;--blur:none;--wall:none}
+ html[data-glass=auto]{--panel:var(--surface);--floating:var(--surface);--bar:var(--surface);--bar-blur:none;--selection:var(--soft);--chip:#123a90;--blur:none;--wall:none}
 }
 body{isolation:isolate}
 body:before{content:'';position:fixed;inset:0;background:var(--wall,none);pointer-events:none;z-index:-1}
-body nav,#editSheet,.summit button,#themeToggle{
+#editSheet,.summit button,#themeToggle{
  -webkit-backdrop-filter:var(--blur,none);backdrop-filter:var(--blur,none)
 }
 @media(prefers-reduced-motion:no-preference){
@@ -170,3 +172,12 @@ label.checkrow input[role=switch]:disabled{opacity:.48;cursor:default}
 #editSheet #tripAdd{margin-top:16px}
 #editSheet #tripSave{margin-top:18px}
 #editSheet{background:var(--floating,var(--surface))}
+
+html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#intro *)){
+ background:linear-gradient(#deedff,#cbdfff);
+ color:#103869;
+ box-shadow:inset 0 0 0 1px #638ac1,inset 0 2px 1px #fff9,0 2px 4px #164c8812
+}
+html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#intro *)):active{
+ background:#b3d3ff;box-shadow:inset 0 0 0 1px #326dbf
+}
