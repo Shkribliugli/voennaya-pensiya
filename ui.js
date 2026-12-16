@@ -28,7 +28,16 @@ function changeProfile(id){
 }
 const tile=k=>'<span class="tile">'+icon(k,22)+'</span>'
 const tabList=[['home','Главная','home'],['timeline','Служба','work'],['quick','Расчёт','calc'],['forecast','Прогноз','chart'],['settings','Ещё','more']]
+function setGlass(value){
+ const mode=value==='solid'?'solid':'auto'
+ document.documentElement.dataset.glass=mode
+ $('glassChoice').value=mode
+ try{localStorage.setItem('vp_glass',mode)}catch{}
+}
 function bootUI(){
+ let mode
+ try{mode=localStorage.getItem('vp_glass')}catch{}
+ setGlass(mode)
  document.querySelector('header').innerHTML=logo+'<b>Военная пенсия</b><button id="themeToggle" aria-label="Сменить тему" onclick="setTheme(document.documentElement.dataset.theme===\'dark\'?\'light\':\'dark\')">'+icon('moon')+icon('sun')+'</button>'
  document.querySelector('nav').innerHTML=tabList.map(([id,title,k])=>`<button data-page="${id}" onclick="go('${id}')">${icon(k)}${title}</button>`).join('')
  $('profileChoice').value=profileSlot
@@ -43,6 +52,7 @@ function go(id){
  $('savedNotice').hidden=true
  const tab=({pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id)
+ document.querySelector('nav').style.setProperty('--tab',tabList.findIndex(([key])=>key===tab))
  document.querySelectorAll('nav button').forEach(b=>{
   b.classList.toggle('active',b.dataset.page===tab)
   if(b.dataset.page===tab)b.setAttribute('aria-current','page')
