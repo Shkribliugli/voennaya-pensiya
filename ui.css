@@ -166,3 +166,7 @@ label.checkrow input[role=switch]:disabled{opacity:.48;cursor:default}
 #editSheet{max-height:85vh;overflow:auto;overscroll-behavior:contain}
 #editSheet [role=alert]{font-weight:bold}
 #timeline .tripShortcut{display:block;color:var(--accent);background:none;font-size:14px;margin:-10px 0 10px;padding:8px 10px}
+#editSheet .full{margin-top:10px}
+#editSheet #tripAdd{margin-top:16px}
+#editSheet #tripSave{margin-top:18px}
+#editSheet{background:var(--floating,var(--surface))}
