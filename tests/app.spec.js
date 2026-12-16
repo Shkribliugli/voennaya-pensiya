@@ -1196,3 +1196,49 @@ test('Стеклянная панель, отключение прозрачно
  await page.selectOption('#glassChoice','auto')
  expect(await transparent()).toBe(supported)
 })
+
+test('Командировка внутри контракта, даты включительно и возврат к основному зачёту',async({page})=>{
+ await page.clock.setFixedTime(new Date('2025-01-01T10:00:00Z'))
+ const p={agency:'Минобороны',kind:'Служба по контракту',start:'2024-01-01',end:'2024-12-31',ongoing:false,factor:'1.5',allowfactor:'1',servicePlace:'Уссурийск'}
+ await page.evaluate(p=>{$('periods').replaceChildren();addPeriod(p);go('service')},p)
+ await page.locator('.period').getByText('＋ Добавить командировку').click()
+ await page.fill('.tripStart','2024-04-01')
+ await page.fill('.tripEnd','2024-06-30')
+ await page.selectOption('.tripRow select','3')
+ await page.click('#tripSave')
+ await page.evaluate(()=>calcService())
+ expect(await page.evaluate(()=>[serviceDays,allowanceStats(),periods()[0].servicePlace])).toEqual([675,360,'Уссурийск'])
+ await page.reload()
+ await page.click('nav [data-page="timeline"]')
+ await expect(page.locator('.periodLink')).toHaveCount(1)
+ await expect(page.locator('.periodLink .tripLine')).toContainText('01.04.2024 - 30.06.2024 · ×3')
+ await expect(page.locator('.gap')).toHaveCount(0)
+ await page.click(".tripShortcut")
+ await expect(page.locator(".tripStart")).toHaveValue("2024-04-01")
+ await page.click("#tripCancel")
+ await page.evaluate(()=>{startWizard(true);jumpW(1)})
+ await page.click('.wperiod summary')
+ await page.getByText('Изменить командировки',{exact:true}).filter({visible:true}).click()
+ await page.click('#tripAdd')
+ await page.locator('.tripStart').last().fill('2024-06-30')
+ await page.locator('.tripEnd').last().fill('2024-07-01')
+ await page.locator('.tripRow select').last().selectOption('2')
+ await page.click('#tripSave')
+ await expect(page.locator('#editSheet [role=alert]')).toContainText('пересекаются')
+ await page.locator('.tripStart').last().fill('2024-07-01')
+ await page.click('#tripSave')
+ expect(await page.evaluate(()=>dashboardStats(wp,date(today())).w)).toBe(675)
+ expect(await page.evaluate(()=>backupSnapshot().data.vp_periods[0].trips.length)).toBe(1)
+})
+test('Прогноз после командировки и границы периода',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const p={agency:'Минобороны',start:'2024-01-01',ongoing:true,factor:'1.5',allowfactor:'1',trips:[{start:'2024-04-01',end:'2024-06-30',factor:'3'}]}
+  const plan=servicePlan([p],date('2024-12-31'))
+  const next=plan.at(date('2025-12-31'))
+  const one=dashboardStats([{...p,trips:[{start:'2024-12-31',end:'2024-12-31',factor:'3'}]}],date('2024-12-31'))
+  let error=''
+  try{dashboardStats([p],date('2024-05-01'))}catch(e){error=e.message}
+  return [plan.start.w,next.w,next.cal,next.bonusDays,one.w,error]
+ })
+ expect(result).toEqual([675,1215,720,720,541,'Командировка должна быть в пределах периода службы.'])
+})

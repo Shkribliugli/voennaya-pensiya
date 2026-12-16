@@ -118,7 +118,7 @@ function renderTimeline(){
    const end=p.ongoing?date(today()):date(p.end)
    if(j&&date(rows[j-1].start)-end>DAY)gap='<div class="gap">Перерыв · '+countdown(new Date(+end+DAY),date(rows[j-1].start))+'</div>'
   }catch{}
-  return gap+`<button class="card periodLink" onclick="openPeriod(${p.i})"><span class="spread">${escW(p.kind)}${icon('arrow',16)}</span><small>${escW([p.agency,p.servicePlace].filter(Boolean).join(' · '))}</small><p>${escW(p.start.split('-').reverse().join('.'))} - ${p.ongoing?'сейчас':escW(p.end.split('-').reverse().join('.')||'уточнить')}</p><span class="badge blue">Выслуга ×${escW(p.factor.replace('.',','))}</span> ${p.ongoing?'<span class="badge">Служу сейчас</span>':''}</button>`
+  return gap+`<button class="card periodLink" onclick="openPeriod(${p.i})"><span class="spread">${escW(p.kind)}${icon('arrow',16)}</span><small>${escW([p.agency,p.servicePlace].filter(Boolean).join(' · '))}</small><p>${escW(p.start.split('-').reverse().join('.'))} - ${p.ongoing?'сейчас':escW(p.end.split('-').reverse().join('.')||'уточнить')}</p><span class="badge blue">Выслуга ×${escW(p.factor.replace('.',','))}</span> ${p.ongoing?'<span class="badge">Служу сейчас</span>':''}${tripLines(p)}</button><button class="tripShortcut" onclick="timelineTrips(${p.i})">${p.trips?.length?'Изменить командировки':'＋ Добавить командировку'}</button>`
  }).join('')+'</div><button class="full" onclick="openPeriod(-1)">＋ Добавить период</button><button class="secondary full" onclick="go(\'service\')">Расширенный расчёт выслуги</button><button class="secondary full" onclick="startWizard(true)">Пошаговый расчёт</button>'
 }
 function openPeriod(i){
@@ -210,4 +210,92 @@ function drawGraph(years=5){
  ${graph}${line('Выслуга для пенсии',displayDays(last.w))}${last.pct?line('Процент пенсии',last.pct+'%'):''}${line('Надбавка',last.bonus+'%')}
  <details><summary>По годам</summary>${rows.map(r=>line(profileDate(r.day),r.amount===null?'До 20 лет':money(r.amount))).join('')}</details>
  <small>При текущих условиях службы и окладах. Будущая индексация не включена.</small>`
+}
+
+// Один непрерывный период. Меняем вес только у дней командировки.
+const tripRates=['1','4/3','1.5','2','3','6']
+function pensionUnits(p,a,b,f){
+ const total=serviceUnits(a,b)
+ if(!p.trips?.length)return total*f
+ let last=null,used=0,weighted=0
+ const ranges=[]
+ for(const t of [...p.trips].sort((x,y)=>x.start.localeCompare(y.start))){
+  const from=date(t.start),to=date(t.end)
+  if(from>to)throw Error('Окончание командировки раньше её начала.')
+  if(from<a||to>b)throw Error('Командировка должна быть в пределах периода службы.')
+  if(last&&from<=last.to)throw Error('Даты командировок пересекаются.')
+  if(!tripRates.includes(t.factor))throw Error('Выберите коэффициент командировки.')
+  if(last&&+from===+last.to+DAY&&last.rate===t.factor)last.to=to
+  else {last={from,to,rate:t.factor};ranges.push(last)}
+ }
+ for(const r of ranges){
+  const n=serviceUnits(r.from,r.to)
+  used+=n
+  weighted+=n*factorValue(r.rate)
+ }
+ // Полные месяцы считаются за 30 дней. Не начисляем сверх длительности периода.
+ return used>total?weighted*total/used:weighted+(total-used)*f
+}
+function tripText(t){
+ return [t.start,t.end].map(v=>v.split('-').reverse().join('.')).join(' - ')+' · ×'+t.factor.replace('.',',')
+}
+function tripLines(p){
+ return (p.trips||[]).map(t=>'<small class="tripLine">Командировка · '+escW(tripText(t))+'</small>').join('')
+}
+function attachTrips(el,p){
+ const box=document.createElement('div')
+ el.append(box)
+ el.trips=p.trips||[]
+ function draw(){
+  box.innerHTML=tripLines(el)+'<button type="button" class="secondary full tripEditor">'+(el.trips.length?'Изменить командировки':'＋ Добавить командировку')+'</button>'
+  box.querySelector('button').onclick=()=>editTrips(periods()[[...$('periods').children].indexOf(el)],trips=>{
+   el.trips=trips
+   invalidateService()
+   savePeriods()
+   draw()
+  })
+ }
+ draw()
+}
+function timelineTrips(i){
+ const el=$('periods').children[i]
+ el.querySelector('.tripEditor').click()
+ $('editSheet').addEventListener('close',renderTimeline,{once:true})
+}
+function wizardTrips(i){
+ editTrips(wp[i],trips=>{wp[i]={...wp[i],trips};wSave();drawW()})
+}
+function editTrips(period,save){
+ const dialog=$('editSheet')
+ dialog.innerHTML=`<h2>Командировки</h2><p>Укажите даты включительно и зачёт для пенсии по документам. В остальные дни действует основной коэффициент ×${escW(period.factor.replace('.',','))}. Для надбавки порядок остаётся прежним.</p><details><summary>Как считаются дни?</summary><small>Обе даты входят в командировку. Сроки считаем по правилу 30 дней в полном месяце. Из общей выслуги по календарю вычитаем срок командировок, затем применяем к каждой части свой коэффициент. Если из-за разной длины месяцев сумма командировок превышает общий срок, распределяем его пропорционально. Это оценка, сверьте её с кадровым расчётом.</small></details>
+ <div id="trips"></div><button class="secondary full" id="tripAdd">＋ Ещё командировка</button>
+ <p role="alert" hidden></p><button class="full" id="tripSave">Сохранить</button><button class="secondary full" id="tripCancel">Отмена</button>`
+ const list=$('trips'),msg=dialog.querySelector('[role=alert]')
+ function append(t={}){
+  const row=document.createElement('div')
+  row.className='tripRow'
+  row.innerHTML=`<label>С<input type="date" class="tripStart"></label><label>По<input type="date" class="tripEnd"></label><label>Коэффициент для пенсии<select><option value="">Выберите</option>${tripRates.map(v=>'<option value="'+v+'">×'+v.replace('.',',')+'</option>').join('')}</select></label><button class="secondary full">Удалить командировку</button>`
+  row.querySelector('.tripStart').value=t.start||''
+  row.querySelector('.tripEnd').value=t.end||''
+  row.querySelector('select').value=t.factor||''
+  row.querySelector('button').onclick=()=>{row.remove();msg.hidden=true}
+  list.append(row)
+ }
+ if(period.trips?.length)period.trips.forEach(append)
+ else append()
+ $('tripAdd').onclick=()=>{append();list.lastChild.scrollIntoView({block:'center'})}
+ $('tripCancel').onclick=()=>dialog.close()
+ $('tripSave').onclick=()=>{
+  const trips=[...list.children].map(row=>({start:row.querySelector('.tripStart').value,end:row.querySelector('.tripEnd').value,factor:row.querySelector('select').value}))
+  try{
+   if(trips.length){
+    if(!period.start||(!period.ongoing&&!period.end))throw Error('Сначала укажите даты службы или отметьте «Продолжаю служить».')
+    pensionUnits({...period,trips},date(period.start),date(period.ongoing?today():period.end),1)
+   }
+  }catch(e){msg.textContent=e.message;msg.hidden=false;return}
+  save(trips.sort((x,y)=>x.start.localeCompare(y.start)))
+  dialog.close()
+ }
+ dialog.showModal()
+ dialog.scrollTop=0
 }

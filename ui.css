@@ -160,3 +160,9 @@ label.checkrow input[role=switch]:disabled{opacity:.48;cursor:default}
  label.checkrow input[role=switch]{border:1px solid ButtonText}
  label.checkrow input[role=switch]::before{background:ButtonText;top:2px;left:2px}
 }
+.tripLine{display:block;color:var(--ink);font-size:14px;margin:9px 0}
+.tripRow{border-block-start:1px solid var(--border);padding-block:8px}
+#trips input{display:block;width:100%;min-width:0;max-width:100%;-webkit-appearance:none}
+#editSheet{max-height:85vh;overflow:auto;overscroll-behavior:contain}
+#editSheet [role=alert]{font-weight:bold}
+#timeline .tripShortcut{display:block;color:var(--accent);background:none;font-size:14px;margin:-10px 0 10px;padding:8px 10px}
