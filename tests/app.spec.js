@@ -347,7 +347,7 @@ test('Сравнение переезда не изменяет профиль',
     savePeriods()
     go('home')
   })
-  await expect(page.locator('.scenario')).toHaveCount(5)
+  await expect(page.locator('.scenario')).toHaveCount(6)
   await expect(page.locator('.profile-value')).toContainText(/24\s*333,40/)
  await page.click('nav [data-page="forecast"]')
   await page.getByText('Что изменится при переезде?',{exact:true}).click()
@@ -356,7 +356,7 @@ test('Сравнение переезда не изменяет профиль',
   await expect(page.locator('#region')).toHaveValue('1')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
   await page.reload()
-  await expect(page.locator('.scenario')).toHaveCount(5)
+  await expect(page.locator('.scenario')).toHaveCount(6)
 })
 
 test('Год службы не завершается на день раньше в декабре',async({page})=>{
@@ -461,7 +461,7 @@ test('Профиль обновляет автоматическую надба�
  })
  await expect(page.locator('.profile')).toContainText('Надбавка по периодам20%')
  await expect(page.locator('.profile-value')).toContainText(/22\s*461,60/)
- await expect(page.locator('.comparison progress')).toHaveCount(5)
+ await expect(page.locator('.comparison progress')).toHaveCount(6)
  expect(await page.evaluate(()=>allowanceStats())).toBe(4921)
  await page.evaluate(()=>{document.querySelector('.allowfactor').value='';renderDashboard()})
  await expect(page.locator('.profile-value')).toContainText('20 лет')
@@ -737,7 +737,7 @@ test('Прогноз ФСБ в рублях сохраняется после п
   await expect(page.locator('#eligible')).not.toBeChecked()
   await expect(page.locator('.profile')).toContainText('Предварительная оценка')
   await expect(page.locator('.profile-value')).toContainText('19 лет 11 месяцев 25 дней')
-  await expect(page.locator('.scenario div:nth-child(2) b')).toHaveText(['До 20 лет','25 440,00 ₽','28 000,00 ₽','31 000,00 ₽','35 500,00 ₽'])
+  await expect(page.locator('.scenario div:nth-child(2) b')).toHaveText(['До 20 лет','25 440,00 ₽','28 000,00 ₽','31 000,00 ₽','32 500,00 ₽','35 500,00 ₽'])
  }
  await page.click('nav [data-page="forecast"]')
  await expect(page.locator('#exitDate')).toHaveValue('2026-12-18')
@@ -757,7 +757,7 @@ test('Прогноз ФСБ в рублях сохраняется после п
  await page.locator('#exitSlider').press('ArrowRight')
  await expect(page.locator('#exitDate')).toHaveValue('2026-12-18')
  await page.evaluate(()=>{$('bonus').value='';renderDashboard()})
- await expect(page.locator('.comparison progress')).toHaveCount(4)
+ await expect(page.locator('.comparison progress')).toHaveCount(5)
  await page.evaluate(()=>{$('rank').value='';renderDashboard()})
  await expect(page.locator('.comparison progress')).toHaveCount(0)
  await expect(page.locator('#dashboard')).toContainText('Проверьте оклады')
@@ -1314,4 +1314,84 @@ test('Android без системного запроса и завершение
  await page.evaluate(()=>window.dispatchEvent(new Event('appinstalled')))
  await expect(page.locator('#installGuide')).toBeHidden()
  await expect(page.locator('#installOffer')).toBeHidden()
+})
+
+test('Прогноз ×1,5 показывает четвёртый год, 59% между 56% и 62% и прибавку к предыдущей сумме',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-16T05:00:00Z'))
+ await page.setViewportSize({width:320,height:780})
+ await page.evaluate(()=>{
+  startWizard(false)
+  wp=[
+   {agency:'Минобороны',kind:'Срочная служба',start:'2013-01-01',end:'2014-01-01',factor:'1',allowfactor:'1'},
+   {agency:'ФСБ',kind:'Служба по контракту',start:'2014-04-21',ongoing:true,end:'',factor:'1.5',allowfactor:'1'}
+  ]
+  answers={agency:'ФСБ',post:'24359',rank:'11464',coef:'97.34',region:'1,3'}
+  commitW()
+ })
+ await page.click('nav [data-page="forecast"]')
+ await page.click('.comparison summary')
+ await expect(page.locator('.scenario div:nth-child(2) b')).toHaveText([
+  'До 20 лет','28 830,61 ₽','31 731,80 ₽','35 131,63 ₽','36 831,55 ₽','40 231,39 ₽'
+ ])
+ await expect(page.locator('[data-years="3"] .ratePath')).toHaveText('Пенсия 56% → 59% → 62%')
+ await expect(page.locator('[data-years="4"]')).toContainText('16.12.2030')
+ await page.click('#byRaise')
+ await expect(page.locator('#annualView')).toBeHidden()
+ await expect(page.locator('#byRaise')).toHaveAttribute('aria-pressed','true')
+ await expect(page.locator('.raiseRow').first()).toContainText('27 198,68 ₽')
+ await expect(page.locator('.raiseRow').first().locator('.badge')).toHaveCount(0)
+ const bonus=page.locator('[data-day="2028-04-18"]')
+ await expect(bonus).toContainText('Надбавка к окладам 20% → 25%')
+ await expect(bonus.locator('.ratePath')).toHaveText('Пенсия 53%')
+ await expect(bonus.locator('.badge')).toHaveText('+1 201,27 ₽')
+ const step=page.locator('[data-day="2028-12-20"]')
+ await expect(step).toContainText('Пенсия 56% → 59%')
+ await expect(step.locator('.badge')).toHaveText('+1 699,92 ₽')
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+ await step.click()
+ await expect(page.locator('#exitDate')).toHaveValue('2028-12-20')
+ await expect(page.locator('#exitResult')).toContainText('33 431,72 ₽')
+ await page.click('#byYear')
+ await page.click('[data-range="10"]')
+ await expect(page.locator('.scenario')).toHaveCount(11)
+ await page.click('#byRaise')
+ await page.click('#byYear')
+ await expect(page.locator('[data-range="10"]')).toHaveAttribute('aria-pressed','true')
+ await expect(page.locator('#exitDate')).toHaveValue('2028-12-20')
+})
+
+test('Одна дата повышения пенсии и надбавки, предел 85%, ручной ввод и отсутствующие оклады',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const ps=[{agency:'Минобороны',start:'2007-01-01',ongoing:true,factor:'1',allowfactor:'1'}]
+  const plan=servicePlan(ps,date('2030-12-31'))
+  const pay={p:30000,r:10000,b:30,c:100,k:1,auto:true}
+  const auto=raiseSchedule(plan,pay)
+  const manual=raiseSchedule(plan,{...pay,auto:false})
+  const noPay=raiseSchedule(plan,null)
+  const capped=servicePlan(ps,date('2038-12-31'))
+  const closed=servicePlan([{...ps[0],ongoing:false,end:'2029-01-01'}],date('2030-01-01'))
+  return [auto.length,auto[0].day.toISOString().slice(0,10),auto[0].pct,auto[0].bonus,auto[0].amount,auto[0].delta,
+   auto.at(-1).previousPct,auto.at(-1).pct,auto.at(-1).delta,manual[0].bonus,manual[0].delta,
+   noPay.every(row=>row.amount===null&&row.delta===null),raiseSchedule(capped,pay).length,raiseSchedule(closed,pay).length]
+ })
+ expect(result).toEqual([8,'2031-12-31',65,40,36400,4160,83,85,1120,30,1560,true,0,0])
+})
+
+test('Первый день каждого повышения, включая надбавку после 85% и командировку',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const ps=[{agency:'ФСБ',kind:'Служба по контракту',start:'2020-02-29',ongoing:true,factor:'2',allowfactor:'1',
+   trips:[{start:'2021-05-01',end:'2021-07-31',factor:'3'}]}]
+  const plan=servicePlan(ps,date('2026-12-16'))
+  const pay={p:30000,r:10000,b:10,c:100,k:1,auto:true}
+  const rows=raiseSchedule(plan,pay)
+  const valid=rows.every((row,i)=>{
+   const prior=scenario(plan.at(new Date(+row.day-DAY)),pay)
+   return (!i||row.day>rows[i-1].day)&&prior.pct===row.previousPct&&
+    (!i||prior.bonus===row.previousBonus)&&prior.amount!==row.amount
+  })
+  const manual=raiseSchedule(plan,{...pay,auto:false})
+  return [valid,rows[0].pct,rows[0].delta,rows.at(-1).previousPct,rows.at(-1).pct,rows.at(-1).bonus,
+   manual.length,manual.at(-1).pct]
+ })
+ expect(result).toEqual([true,50,null,85,85,40,13,85])
 })

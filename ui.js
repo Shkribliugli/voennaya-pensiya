@@ -76,7 +76,7 @@ function shortcuts(){
 function nextEvents(plan,pay){
  const times=[...new Set([plan.next,pay?.auto&&plan.bonusDate,plan.maximum].filter(Boolean).map(Number))].sort((a,b)=>a-b)
  if(!times.length)return ''
- return '<div class="sectionTitle"><h2>Ближайшие события</h2><button onclick="openCalendar()">Все ›</button></div><div class="card rows">'+times.slice(0,2).map(t=>{
+ return '<div class="sectionTitle"><h2>Ближайшие события</h2><button onclick="go(\'forecast\');$(\'byRaise\')?.click()">Прогноз ›</button></div><div class="card rows">'+times.slice(0,2).map(t=>{
   const d=new Date(t),row=scenario(plan.at(d),pay),names=[]
   if(t===+plan.next||t===+plan.maximum)names.push(row.pct===85?'Максимум 85%':'Пенсия '+row.pct+'%')
   if(pay?.auto&&t===+plan.bonusDate)names.push('Надбавка '+row.bonus+'%')
@@ -199,10 +199,7 @@ function renderQuick(){
  group('Денежное довольствие',rows)+group('Условия расчёта',row('Коэффициент','region',val('region'))+link('Доля довольствия','coefpreset',val('coef')+'%')+link('Доплаты','veteran',extra))+
  '<button class="secondary full" onclick="go(\'pension\')">Расширенный расчёт пенсии</button><small>Изменения сохраняются в профиле. Для сравнения без сохранения откройте «Прогноз».</small>'
 }
-function drawGraph(years=5){
- if(!$('trend'))return
- const plan=servicePlan(periods(),date(today())),pay=profilePay(plan.start)
- const rows=Array.from({length:years+1},(_,i)=>scenario(plan.at(addMonths(plan.start.day,12*i)),pay))
+function drawGraph(years,rows){
  const available=rows.filter(r=>r.amount!==null),last=rows.at(-1),first=rows[0]
  const delta=first.amount===null?null:Math.round((last.amount-first.amount)*100)/100
  const min=Math.min(...available.map(r=>r.amount)),max=Math.max(...available.map(r=>r.amount))
@@ -210,9 +207,8 @@ function drawGraph(years=5){
  const graph=pts.length<2?'':`<svg role="img" aria-label="Оценка пенсии по годам" viewBox="0 0 310 165" width="100%"><defs><linearGradient id="tintGraph" x2="0" y2="1"><stop stop-color="#418dff" stop-opacity=".35"/><stop offset="1" stop-color="#418dff" stop-opacity="0"/></linearGradient></defs><path d="M14 17H296M14 73H296M14 130H296" fill="none" stroke="var(--border)" stroke-dasharray="4 4"/><path d="M${pts.map(([x,y])=>x+','+y).join(' L')} V139 H${pts[0][0]}Z" fill="url(#tintGraph)"/><polyline points="${pts.map(([x,y])=>x+','+y).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3"/>${pts.map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/>${years<6||i===0||(pts.length-1-i)%2===0&&i>1||i===pts.length-1?`<text x="${x}" y="157" font-size="11" text-anchor="middle" fill="var(--muted)">${r.day.getUTCFullYear()}</text>`:''}`).join('')}</svg>`
  $('trend').innerHTML=`<small>На ${profileDate(last.day)}</small><div class="big">${last.amount===null?'До 20 лет выслуги':money(last.amount)}</div>
  ${delta===null?'':`<span class="badge">${delta>0?'+':''}${money(delta)} в месяц</span>`}
- <div class="segments">${[1,3,5,10].map(n=>`<button aria-pressed="${n===years}" onclick="drawGraph(${n})">${n} ${plural(n,'год','года','лет')}</button>`).join('')}</div>
+ <div class="segments">${[1,3,5,10].map(n=>`<button aria-pressed="${n===years}" data-range="${n}">${n} ${plural(n,'год','года','лет')}</button>`).join('')}</div>
  ${graph}${line('Выслуга для пенсии',displayDays(last.w))}${last.pct?line('Процент пенсии',last.pct+'%'):''}${line('Надбавка',last.bonus+'%')}
- <details><summary>По годам</summary>${rows.map(r=>line(profileDate(r.day),r.amount===null?'До 20 лет':money(r.amount))).join('')}</details>
  <small>При текущих условиях службы и окладах. Будущая индексация не включена.</small>`
 }
 
