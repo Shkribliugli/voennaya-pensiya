@@ -40,7 +40,7 @@ jobs:
           telegram() {
             local method="$1" response
             shift
-            response=$(curl -sS --max-time 25 "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F 'chat_id=@voennaya_pensiya' "$@")
+            response=$(curl -sS --max-time 25 "https://api.telegram.org/bot${BOT_TOKEN}/$method" --form-string 'chat_id=@voennaya_pensiya' "$@")
             if ! jq -e '.ok == true' <<<"$response" >/dev/null; then
               jq -r '.description' <<<"$response" >&2
               return 1
