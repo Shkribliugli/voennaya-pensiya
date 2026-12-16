@@ -37,6 +37,8 @@ jobs:
           EXPECTED: ${{ inputs.expected }}
         run: |
           set -euo pipefail
+          BOT_TOKEN=$(printf %s "$BOT_TOKEN" | tr -d "[:space:]")
+          echo "::add-mask::$BOT_TOKEN"
           telegram() {
             local method="$1" response
             shift
