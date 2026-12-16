@@ -1395,3 +1395,39 @@ test('Первый день каждого повышения, включая н
  })
  expect(result).toEqual([true,50,null,85,85,40,13,85])
 })
+
+test('Отступы и ширина полей переезда на телефоне',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-16T05:00:00Z'))
+ await page.evaluate(()=>{
+  $('periods').replaceChildren()
+  addPeriod({agency:'Минобороны',start:'2006-01-01',ongoing:true,factor:'1',allowfactor:'1'})
+  $('post').value='30000'
+  $('rank').value='10000'
+  $('region').value='1,3'
+  $('coef').value='97.34'
+  go('forecast')
+ })
+ await page.click('#movePanel summary')
+ await page.selectOption('#moveMode','last')
+ for(const width of [320,390,430]){
+  await page.setViewportSize({width,height:844})
+  const layout=await page.locator('#movePanel').evaluate(panel=>{
+   const fields=panel.querySelectorAll('input:not([type=checkbox]),select')
+   const gaps=Array.from(fields,field=>{
+    const caption=document.createRange()
+    caption.selectNodeContents(field.closest('label').firstChild)
+    return field.getBoundingClientRect().top-caption.getBoundingClientRect().bottom
+   })
+   const select=panel.querySelector('select')
+   const style=getComputedStyle(select)
+   const context=document.createElement('canvas').getContext('2d')
+   context.font=style.fontSize+' '+style.fontFamily
+   const longest=Math.max(...Array.from(select.options,o=>context.measureText(o.text).width))
+   return {gaps,overflow:panel.scrollWidth-panel.clientWidth,space:select.clientWidth-parseFloat(style.paddingLeft)-longest}
+  })
+  expect(layout.gaps).toHaveLength(8)
+  expect(Math.min(...layout.gaps)).toBeGreaterThanOrEqual(7)
+  expect(layout.overflow).toBeLessThanOrEqual(1)
+  expect(layout.space).toBeGreaterThanOrEqual(32)
+ }
+})

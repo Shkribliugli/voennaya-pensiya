@@ -212,3 +212,16 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 .raiseAmount .badge{font-size:14px}
 #annualRows .scenario{grid-template-columns:auto minmax(0,1fr);overflow-wrap:anywhere;border-color:var(--border)}
 #annualRows progress{height:9px;accent-color:var(--accent)}
+
+#movePanel label:not(.checkrow){
+ display:grid;grid-template-columns:minmax(0,1fr);row-gap:8px;
+ line-height:1.35;margin:20px 0 0
+}
+#movePanel :is(input:not([type=checkbox]),select){min-width:0;font-weight:400}
+#moveMode{padding-right:36px}
+#movePanel small:not(:empty){display:block;margin-top:8px}
+#movePanel :is(#moveHint,#moveEstimate,#northCheck):empty{display:none}
+#northFields>b{display:block;margin-top:20px}
+#northFields .grid label:not(.checkrow){margin-top:10px}
+#movePanel>small:last-child{margin-top:16px}
+#movePanel input::placeholder{color:var(--muted);opacity:1}
