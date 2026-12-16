@@ -227,16 +227,19 @@ test('Канал Telegram в настройках', async ({page}) => {
   await expect(link).toHaveAttribute('target','_blank')
 })
 
-test('Компактные флажки и нажатие по подписи', async ({page}) => {
+test('Переключатели и нажатие по подписи', async ({page}) => {
   await page.evaluate(()=>{go('wizard');jumpW(24)})
   for (const id of ['wnot','wvet','wcare']) {
     const box = page.locator('#'+id)
     const label = box.locator('..')
-    expect((await box.boundingBox()).height).toBeCloseTo(20, 2)
-    expect((await box.boundingBox()).width).toBeCloseTo(20, 2)
+    expect((await box.boundingBox()).height).toBeCloseTo(30, 2)
+    expect((await box.boundingBox()).width).toBeCloseTo(50, 2)
+    await expect(box).toHaveAttribute("role","switch")
     expect((await label.boundingBox()).height).toBeGreaterThanOrEqual(44)
     await label.click()
     await expect(box).toBeChecked()
+    await box.press("Space")
+    await expect(box).not.toBeChecked()
   }
 })
 
