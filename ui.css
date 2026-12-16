@@ -181,3 +181,16 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#intro *)):active{
  background:#b3d3ff;box-shadow:inset 0 0 0 1px #326dbf
 }
+
+.installBar{display:flex;align-items:center;margin:12px 0;padding:4px 6px;border-radius:22px;background:var(--panel,var(--surface));box-shadow:var(--depth)}
+.installBar button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;background:transparent;color:var(--accent);margin:0;padding:6px;font-size:15px}
+.installAction{flex:1}
+#hideOffer{width:44px;color:var(--muted)}
+#installGuide{width:min(92vw,430px);max-height:85vh;overflow:auto;background:var(--surface);color:var(--ink);border:0;border-radius:24px;padding:20px;box-shadow:var(--depth)}
+#installGuide::backdrop{background:#07122699}
+#installGuide h2{margin:0;font-size:21px}
+#installGuide ol{padding:0;list-style:none;counter-reset:step}
+#installGuide li{display:flex;align-items:flex-start;gap:12px;line-height:1.45;padding:12px 0;counter-increment:step}
+#installGuide li+li{border-top:1px solid var(--border)}
+#installGuide li span:last-child:before{content:counter(step) ". ";font-weight:bold}
+#installGuide button{margin:18px 0 0}

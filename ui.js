@@ -1,4 +1,7 @@
 const paths={
+install:"M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
+share:"M8 9H4V21H20V9H16M12 15V2M7 7L12 2L17 7",
+addHome:"M7 3H17Q21 3 21 7V17Q21 21 17 21H7Q3 21 3 17V7Q3 3 7 3M7 12H17M12 7V17",
 home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',
 work:'M4 6H20Q22 6 22 8V19Q22 21 20 21H4Q2 21 2 19V8Q2 6 4 6M8 6V3H16V6M2 11Q12 16 22 11M12 12V15',
 calc:'M6 2H18Q20 2 20 4V20Q20 22 18 22H6Q4 22 4 20V4Q4 2 6 2M8 7H16M8 12H8.1M12 12H12.1M16 12H16.1M8 16H8.1M12 16H12.1M16 16V19M8 19H8.1M12 19H12.1',
@@ -35,6 +38,7 @@ function setGlass(value){
  try{localStorage.setItem('vp_glass',mode)}catch{}
 }
 function bootUI(){
+ setupInstall()
  let mode
  try{mode=localStorage.getItem('vp_glass')}catch{}
  setGlass(mode)
@@ -298,4 +302,73 @@ function editTrips(period,save){
  }
  dialog.showModal()
  dialog.scrollTop=0
+}
+
+function setupInstall(){
+ const standalone=matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)')
+ const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+ const android=/Android/i.test(navigator.userAgent)
+ let pending=null,installed=false,dismissed=false,busy=false
+ try{dismissed=localStorage.vp_install_hidden==='1'}catch{}
+ const action='<button class="installAction">'+icon('install')+'Установить приложение</button>'
+ $('intro').insertAdjacentHTML('afterend','<div id="installOffer" class="installBar" hidden>'+action+'<button id="hideOffer" aria-label="Скрыть предложение об установке">'+icon('close',18)+'</button></div>')
+ $('settings').querySelector('h1').insertAdjacentHTML('afterend','<div id="installMore" class="installBar" hidden>'+action+'</div>')
+ const guide=document.createElement('dialog')
+ guide.id='installGuide'
+ guide.setAttribute('aria-labelledby','installTitle')
+ document.body.append(guide)
+ function sync(){
+  const hide=installed||standalone.matches||navigator.standalone===true
+  $('installOffer').hidden=hide||dismissed
+  $('installMore').hidden=hide
+  if(hide&&guide.open)guide.close()
+  document.querySelectorAll('.installAction').forEach(button=>button.disabled=busy)
+ }
+ function instructions(){
+  const steps=ios?[
+   ['share','Откройте страницу в Safari и нажмите «Поделиться». Если кнопки нет, откройте меню «…».'],
+   ['addHome','Прокрутите список и выберите «На экран Домой». Если пункта нет, проверьте «Править действия».'],
+   ['plus','Включите «Открывать как веб-приложение», если есть такой вариант. Нажмите «Добавить».']
+  ]:android?[
+   ['more','Откройте страницу в Chrome и нажмите ⋮ вверху справа.'],
+   ['addHome','Выберите «Добавить на главный экран» или «Установить приложение».'],
+   ['plus','Подтвердите установку или создание ярлыка.']
+  ]:[
+   ['install','В Chrome или Edge нажмите значок установки в адресной строке или найдите установку приложения в меню браузера.'],
+   ['plus','Подтвердите установку. В Safari на Mac выберите «Файл» → «Добавить в Dock».']
+  ]
+  guide.innerHTML='<h2 id="installTitle">'+(ios?'На экран «Домой»':android?'На главный экран':'Установка приложения')+'</h2><ol>'+steps.map(([symbol,text])=>'<li>'+tile(symbol)+'<span>'+text+'</span></li>').join('')+'</ol><small>Данные хранятся в браузере. Перед переходом сохраните резервную копию в «Истории». Она пригодится, если профиль откроется пустым.</small><button class="full">Понятно</button>'
+  guide.querySelector('button').onclick=()=>guide.close()
+  guide.showModal()
+  guide.scrollTop=0
+ }
+ async function install(){
+  if(busy)return
+  if(!pending)return instructions()
+  const request=pending
+  pending=null
+  busy=true
+  sync()
+  try{
+   await request.prompt()
+   const choice=await request.userChoice
+   if(choice?.outcome==='accepted')installed=true
+  }catch{if(!installed)instructions()}
+  finally{busy=false;sync()}
+ }
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault()
+  pending=event
+  sync()
+ })
+ window.addEventListener('appinstalled',()=>{installed=true;pending=null;sync()})
+ standalone.addEventListener?.('change',sync)
+ window.addEventListener('pageshow',sync)
+ $('hideOffer').onclick=()=>{
+  dismissed=true
+  try{localStorage.vp_install_hidden='1'}catch{}
+  sync()
+ }
+ document.querySelectorAll('.installAction').forEach(button=>button.onclick=install)
+ sync()
 }

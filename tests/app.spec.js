@@ -1263,3 +1263,55 @@ test('Контраст вариантов ответа и фон навигац�
   expect(await alpha()).toBe(1)
  }
 })
+
+test('Установка на iPhone, скрытие предложения и повторный вызов',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{value:'iPhone Safari'}))
+ await page.setViewportSize({width:320,height:640})
+ await page.reload()
+ await page.click('#installOffer .installAction')
+ await expect(page.locator('#installGuide li svg')).toHaveCount(3)
+ await expect(page.locator('#installGuide')).toContainText('На экран Домой')
+ expect(await page.locator('#installGuide').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true)
+ await page.click('#installGuide button')
+ await page.click('#hideOffer')
+ await page.reload()
+ await expect(page.locator('#installOffer')).toBeHidden()
+ await page.click('nav [data-page=settings]')
+ await page.click('#installMore button')
+ await expect(page.locator('#installGuide')).toBeVisible()
+})
+test('Системное окно установки, отмена и повторная попытка',async({page})=>{
+ const offer=outcome=>page.evaluate(outcome=>{
+  window.calls=0
+  const event=new Event('beforeinstallprompt',{cancelable:true})
+  event.prompt=async()=>{window.calls++}
+  event.userChoice=Promise.resolve({outcome})
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+ },outcome)
+ expect(await offer('dismissed')).toBe(true)
+ await page.click('#installOffer button.installAction')
+ expect(await page.evaluate(()=>window.calls)).toBe(1)
+ await expect(page.locator('#installOffer')).toBeVisible()
+ await offer('accepted')
+ await page.click('#installOffer button.installAction')
+ await expect(page.locator('#installOffer')).toBeHidden()
+ await page.click('nav [data-page=settings]')
+ await expect(page.locator('#installMore')).toBeHidden()
+})
+test('Установка скрыта при запуске с экрана Домой',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}))
+ await page.reload()
+ await expect(page.locator('#installOffer')).toHaveAttribute('hidden','')
+ await page.click('nav [data-page=settings]')
+ await expect(page.locator('#installMore')).toBeHidden()
+})
+test('Android без системного запроса и завершение установки',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{value:'Android Chrome'}))
+ await page.reload()
+ await page.click('#installOffer .installAction')
+ await expect(page.locator('#installGuide')).toContainText('Добавить на главный экран')
+ await page.evaluate(()=>window.dispatchEvent(new Event('appinstalled')))
+ await expect(page.locator('#installGuide')).toBeHidden()
+ await expect(page.locator('#installOffer')).toBeHidden()
+})
