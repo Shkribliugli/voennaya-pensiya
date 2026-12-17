@@ -6,6 +6,14 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: chromium, browser: chromium}
+          - {project: firefox, browser: firefox}
+          - {project: webkit, browser: webkit}
+          - {project: 'iPhone 13', browser: webkit}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -14,12 +22,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --ignore-scripts @playwright/test@1.56.1
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout /tmp/key.pem -out /tmp/cert.pem
-      - run: npx playwright test
+      - run: npx playwright test --project="${{ matrix.project }}"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 14
