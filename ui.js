@@ -1,4 +1,5 @@
 const paths={
+bell:'M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2 2 0 0 0 4 0M12 2v1',
 target:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 12h.1',
 install:"M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
 share:"M8 9H4V21H20V9H16M12 15V2M7 7L12 2L17 7",
@@ -246,7 +247,7 @@ function forecastOn(day){
  $('exitDate').focus({preventScroll:true})
  $('exitDate').closest('.planner').scrollIntoView({block:'start'})
 }
-function overview(plan,pay){
+function overview(plan,pay,reminders){
  const x=plan.start,row=scenario(x,pay)
  const future=plan.threshold&&pay?scenario(plan.at(plan.threshold),pay):null
  const value=row.amount??future?.amount
@@ -261,6 +262,7 @@ function overview(plan,pay){
  <div class="tenure ${row.amount==null?'profile-value':''}">${displayDays(x.w)}</div>
  ${visitSummary(row)}
  ${goalPanel(plan,pay)}
+ ${reminderButton(reminders,'home')}
  ${minimumNote((future||row).parts)}
  ${pay?.preview?'<small>Предварительная оценка. Проверьте право на пенсию.</small>':''}
  <details><summary>Подробнее о выслуге</summary>

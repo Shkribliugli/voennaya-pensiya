@@ -267,3 +267,30 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 
 .summit #nextGain{display:flex;width:fit-content;max-width:100%;margin:-5px 0 12px;color:#c0ffe3;background:#0a3570ed;font-size:14px;min-height:36px;padding:7px 12px;flex-wrap:wrap}
 .summit #nextGain svg{flex-shrink:0}
+
+/* Персональные напоминания */
+.reminderLink{display:flex;align-items:center;width:100%;gap:9px;min-height:44px;background:var(--soft);border-radius:16px;color:var(--accent);box-shadow:none;padding:10px 12px;text-align:left;font-size:15px;margin:12px 0 0}
+.reminderLink svg{flex-shrink:0}
+.reminderLink svg:last-child{margin-left:auto}
+.reminderLink.due{background:var(--mint);color:var(--gain)}
+.reminderLink small{display:block;color:inherit;margin-top:3px;font-size:13px;font-weight:500}
+#forecastReminders{background:var(--panel,var(--surface));box-shadow:var(--depth)}
+#reminderDialog{width:min(94vw,440px);max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:24px;padding:20px;background:var(--floating,var(--surface));color:var(--ink);box-shadow:var(--depth);-webkit-backdrop-filter:var(--blur,none);backdrop-filter:var(--blur,none)}
+#reminderDialog::backdrop{background:#07122699}
+#reminderHeading{margin:0;font-size:21px}
+#closeReminders{display:grid;place-items:center;min-height:44px;width:44px;padding:0;margin:0;border-radius:50%}
+#reminderDialog label:not(.checkrow){display:block;margin:16px 0 6px}
+#reminderDialog select{margin:0;max-width:100%;min-width:0;width:100%;font-size:16px}
+#reminderDialog small{display:block;line-height:1.45;font-size:14px;margin:6px 0 0}
+#reminderDialog .checkrow{margin:12px 0 0;min-height:44px;color:var(--ink)}
+#reminderPreview{border-left:3px solid var(--accent);margin-top:12px;padding-left:10px;font-size:15px;line-height:1.5}
+#exportCalendar{display:flex;justify-content:center;align-items:center;gap:8px;margin:18px 0 10px}
+#calendarStatus:not(:empty){font-weight:600;color:var(--accent);font-size:15px;margin-top:12px}
+#downloadCalendar{margin-top:12px}
+#reminderDialog details{margin-top:10px;font-size:15px}
+#reminderDialog summary{color:var(--accent)}
+#reminderDialog p{margin:6px 0 12px}
+@media(max-width:365px){
+ #reminderDialog{padding:16px}
+ #reminderDialog button.full{font-size:15px;padding-inline:8px}
+}
