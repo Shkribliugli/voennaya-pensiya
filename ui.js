@@ -1,4 +1,5 @@
 const paths={
+target:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 12h.1',
 install:"M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
 share:"M8 9H4V21H20V9H16M12 15V2M7 7L12 2L17 7",
 addHome:"M7 3H17Q21 3 21 7V17Q21 21 17 21H7Q3 21 3 17V7Q3 3 7 3M7 12H17M12 7V17",
@@ -53,6 +54,7 @@ function bootUI(){
  }
 }
 function go(id){
+ clearTimeout(goalTimer)
  $('savedNotice').hidden=true
  const tab=({pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id)
@@ -73,42 +75,202 @@ function go(id){
 function shortcuts(){
  return '<div class="shortcuts">'+[...tabList.slice(1,4),['history','История','clock']].map(([id,t,k])=>`<button onclick="go('${id}')">${tile(k)}${t}</button>`).join('')+'</div>'
 }
-function nextEvents(plan,pay){
- const times=[...new Set([plan.next,pay?.auto&&plan.bonusDate,plan.maximum].filter(Boolean).map(Number))].sort((a,b)=>a-b)
- if(!times.length)return ''
- return '<div class="sectionTitle"><h2>Ближайшие события</h2><button onclick="go(\'forecast\');$(\'byRaise\')?.click()">Прогноз ›</button></div><div class="card rows">'+times.slice(0,2).map(t=>{
-  const d=new Date(t),row=scenario(plan.at(d),pay),names=[]
-  if(t===+plan.next||t===+plan.maximum)names.push(row.pct===85?'Максимум 85%':'Пенсия '+row.pct+'%')
-  if(pay?.auto&&t===+plan.bonusDate)names.push('Надбавка '+row.bonus+'%')
-  return `<button class="event" onclick="openCalendar()"><span class="stamp">${String(d.getUTCDate()).padStart(2,'0')}<small>${'ЯНВ ФЕВ МАР АПР МАЙ ИЮН ИЮЛ АВГ СЕН ОКТ НОЯ ДЕК'.split(' ')[d.getUTCMonth()]}</small></span><span>${names.join(' · ')}<small>${d.getUTCFullYear()} · Через ${countdown(plan.start.day,d)}</small></span>${icon('arrow',15)}</button>`
- }).join('')+'</div>'
+function validGoal(years){
+ return Number.isInteger(years)&&years>=1&&years<=50
 }
-function openCalendar(){
+function personalGoal(){
+ const years=load('vp_goal',null)
+ return validGoal(years)?years:null
+}
+function automaticGoal(start){
+ return Math.max(20,Math.min(32,Math.floor(start.w/360)+1))
+}
+function yearText(years){
+ return years+' '+plural(years,'год','года','лет')
+}
+function goalState(plan,pay,chosen){
+ const years=chosen??automaticGoal(plan.start)
+ const reached=plan.start.w>=years*360
+ const day=!reached&&plan.active?plan.goalDate(years):null
+ const row=day?scenario(plan.at(day),pay):null
+ return {years,reached,day,row}
+}
+function editGoal(){
+ const dialog=$('editSheet'),plan=servicePlan(periods(),date(today())),pay=profilePay(plan.start)
+ const saved=personalGoal(),auto=automaticGoal(plan.start)
+ dialog.innerHTML=`<form id="goalForm">
+  <div class="spread"><h2 id="goalTitle">Цель по выслуге</h2><button type="button" class="secondary goalCancel" aria-label="Закрыть">${icon('close',18)}</button></div>
+  <p>Учитываем пенсионную выслугу вместе с льготными периодами.</p>
+  <div class="goalOptions">${[20,25,32].map(n=>`<button type="button" class="secondary" data-goal="${n}">${yearText(n)}</button>`).join('')}</div>
+  <label for="goalYears">Своя цель в полных годах</label>
+  <input id="goalYears" inputmode="numeric" placeholder="От 1 до 50" value="${saved??auto}" aria-describedby="goalPreview">
+  <div id="goalPreview" role="status"></div>
+  <button class="full" id="goalApply" type="submit">Сохранить цель</button>
+  <button class="secondary full" type="button" id="goalAuto">Автоматически · ${yearText(auto)}</button>
+  <small>В автоматическом режиме цель растёт с 20 до 32 лет по одному году.</small>
+ </form>`
+ dialog.setAttribute('aria-labelledby','goalTitle')
+ dialog.onclose=()=>{dialog.onclose=null;dialog.removeAttribute('aria-labelledby');$('editGoal')?.focus({preventScroll:true})}
+ const input=$('goalYears'),preview=$('goalPreview')
+ const read=()=>/^\d{1,2}$/.test(input.value)?Number(input.value):null
+ const update=()=>{
+  const n=read(),ok=validGoal(n)
+  input.setAttribute('aria-invalid',String(!ok))
+  $('goalApply').disabled=!ok
+  dialog.querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.goal)===n)))
+  if(!ok){preview.textContent='Укажите целое число от 1 до 50.';return}
+  const goal=goalState(plan,pay,n)
+  preview.textContent=goal.reached?'Цель уже достигнута.':goal.day?
+   'Ориентировочно '+profileDate(goal.day)+(goal.row.amount!==null?' · '+money(goal.row.amount)+' в месяц':''):
+   'До цели не хватает '+displayDays(n*360-plan.start.w)+' выслуги.'
+ }
+ const save=value=>{
+  if(!store('vp_goal',value))return
+  dialog.close()
+  renderDashboard()
+ }
+ dialog.querySelector('.goalCancel').onclick=()=>dialog.close()
+ for(const button of dialog.querySelectorAll('[data-goal]'))button.onclick=()=>{input.value=button.dataset.goal;update()}
+ input.oninput=update
+ $('goalAuto').onclick=()=>save(null)
+ $('goalForm').onsubmit=e=>{e.preventDefault();if(validGoal(read()))save(read())}
+ update()
+ dialog.showModal()
+}
+
+// Расчёт ведётся в полных днях. Таймер показывает время до начала даты по местному времени.
+function goalTime(day,now){
+ const midnight=new Date(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate())
+ const total=Math.max(0,Math.ceil((midnight-now)/1000))
+ const days=Math.floor(total/86400)
+ const clock=[Math.floor(total/3600)%24,Math.floor(total/60)%60,total%60].map(n=>String(n).padStart(2,'0')).join(':')
+ return (days?days.toLocaleString('ru-RU')+' '+plural(days,'день','дня','дней')+' ':'')+clock
+}
+let goalTimer,homePending=false
+function syncGoalClock(){
+ clearTimeout(goalTimer)
+ if(document.hidden||$('home').hidden)return
+ if(today()!==lastDay){refreshDay();return}
+ if(homePending){homePending=false;renderDashboard();return}
+ const clock=$('goalClock')
+ if(!clock)return
+ const now=new Date()
+ clock.textContent=goalTime(date(clock.dateTime),now)
+ goalTimer=setTimeout(syncGoalClock,1020-now.getMilliseconds())
+}
+document.addEventListener('visibilitychange',syncGoalClock)
+window.addEventListener('pageshow',syncGoalClock)
+window.addEventListener('pagehide',()=>clearTimeout(goalTimer))
+
+function goalPanel(plan,pay){
+ const chosen=personalGoal(),x=plan.start
+ if(!plan.active&&!chosen)return '<small>По завершённым периодам</small>'
+ const {years,reached,day,row}=goalState(plan,pay,chosen)
+ const progress=Math.min(x.w,years*360)
+ const status=reached?'<b class="goalDone">Цель достигнута</b>':day?
+  `<div class="goalTime"><span>До ${profileDate(day)}</span><time id="goalClock" role="timer" datetime="${day.toISOString().slice(0,10)}">${goalTime(day,new Date())}</time></div>`:
+  '<small>Не хватает '+displayDays(years*360-x.w)+' выслуги. Нет открытого периода службы.</small>'
+ return `<div class="goalPanel">
+  <button id="editGoal" type="button" aria-haspopup="dialog" onclick="editGoal()">${icon('target',19)}<span>Моя цель</span><strong>${yearText(years)}</strong>${icon('arrow',15)}</button>
+  <div class="track" role="progressbar" aria-label="Прогресс по выслуге" aria-valuenow="${progress}" aria-valuemax="${years*360}" aria-valuetext="${displayDays(x.w)}, цель ${yearText(years)}"><i style="width:${100*progress/(years*360)}%"></i></div>
+  ${status}
+  ${row?.amount!=null&&years>20?'<div class="goalPay"><span>Прогноз к цели</span><b>'+money(row.amount)+'/мес.</b></div>':''}
+ </div>`
+}
+
+// Последний просмотр главной за день заменяет только сегодняшние значения.
+// Прогноз на 20 лет до достижения порога не является текущей суммой.
+function previousVisit(row){
+ if($('home').hidden)return null
+ homePending=document.hidden
+ if(homePending)return null
+ const current={day:row.day.toISOString().slice(0,10),w:row.w,amount:row.amount,pct:row.pct,bonus:row.bonus??null}
+ const state=load('vp_visits',null)
+ const valid=v=>{
+  if(!v||!Number.isInteger(v.w)||v.w<0||![v.amount,v.pct,v.bonus].every(n=>n===null||Number.isFinite(n)))return false
+  try{return typeof v.day==='string'&&!!date(v.day)}catch{return false}
+ }
+ const last=valid(state?.last)?state.last:null
+ if(last&&last.day>current.day)return null
+ const before=last?.day===current.day?state.previous:last
+ const previous=valid(before)&&before.day<current.day?before:null
+ const data=JSON.stringify({last:current,previous})
+ try{
+  if(data!==JSON.stringify(state))localStorage.setItem(slotKey('vp_visits'),data)
+ }catch{return null}
+ return previous
+}
+function visitSummary(row){
+ const previous=previousVisit(row)
+ if(!previous)return ''
+ const diff=row.w-previous.w
+ const deltas=[]
+ if(diff)deltas.push((diff>0?'+':'-')+displayDays(Math.abs(diff))+' выслуги')
+ if(row.amount!==null&&previous.amount!==null){
+  const cents=Math.round(row.amount*100)-Math.round(previous.amount*100)
+  if(cents)deltas.push((cents>0?'+':'')+money(cents/100)+'/мес.')
+ }
+ if(!previous.pct&&row.pct)deltas.push('Пройден порог в 20 лет')
+ if(!deltas.length)return ''
+ const change=(title,a,b,format)=>a!=null&&b!=null&&a!==b?line(title,format(a)+' → '+format(b)):''
+ return `<details class="visitSummary" id="visitSummary">
+  <summary><span>С прошлого визита · ${profileDate(date(previous.day))}</span><b>${deltas.join(' · ')}</b></summary>
+  ${change('Выслуга',previous.w,row.w,displayDays)}
+  ${change('Процент пенсии',previous.pct,row.pct,n=>n+'%')}
+  ${change('Надбавка к окладам',previous.bonus,row.bonus,n=>n+'%')}
+  ${change('Оценка в месяц',previous.amount,row.amount,money)}
+  <small>Сравниваем с последней оценкой за тот день. Правки в профиле тоже влияют на результат.</small>
+ </details>`
+}
+
+function nextEvents(plan,pay,events){
+ const rows=events.slice(0,2)
+ if(pay?.auto&&plan.threshold&&plan.bonusDate&&plan.bonusDate<plan.threshold){
+  rows.unshift(scenario(plan.at(plan.bonusDate),pay))
+ }
+ if(!rows.length)return ''
+ return '<div class="sectionTitle"><h2>Ближайшие события</h2><button onclick="go(\'forecast\');$(\'byRaise\').click()">Все даты ›</button></div><div class="card rows" id="nextEvents">'+rows.map(row=>{
+  const d=row.day,names=[]
+  if(row.pct&&row.pct!==row.previousPct)names.push(row.pct===85?'Максимум 85%':'Пенсия '+row.pct+'%')
+  if(!row.pct||row.previousPct&&row.bonus!==row.previousBonus)names.push('Надбавка к окладам '+row.bonus+'%')
+  const gain=row.delta>0?'<b class="eventGain">+'+money(row.delta)+'/мес.</b>':''
+  return `<button class="event" data-date="${d.toISOString().slice(0,10)}" onclick="forecastOn(this.dataset.date)">
+   <span class="stamp">${String(d.getUTCDate()).padStart(2,'0')}<small>${'ЯНВ ФЕВ МАР АПР МАЙ ИЮН ИЮЛ АВГ СЕН ОКТ НОЯ ДЕК'.split(' ')[d.getUTCMonth()]}</small></span>
+   <span>${names.join(' · ')}${gain}<small>${d.getUTCFullYear()} · ${row.pct!==null&&row.previousPct===null?'20 лет выслуги':'Через '+countdown(plan.start.day,d)}</small></span>${icon('arrow',15)}</button>`
+ }).join('')+'</div>'+(rows.some(r=>r.delta>0)?'<small>Прибавка к предыдущей сумме прогноза при тех же условиях службы, без индексации.</small>':'')
+}
+function forecastOn(day){
  go('forecast')
- if($('calendar')){$('calendar').open=true;$('calendar').scrollIntoView()}
+ $('exitDate').value=day
+ showExit(false)
+ $('exitDate').focus({preventScroll:true})
+ $('exitDate').closest('.planner').scrollIntoView({block:'start'})
 }
 function overview(plan,pay){
  const x=plan.start,row=scenario(x,pay)
  const future=plan.threshold&&pay?scenario(plan.at(plan.threshold),pay):null
  const value=row.amount??future?.amount
+ const events=raiseSchedule(plan,pay).filter(item=>item.delta===null||item.delta>0)
+ const nextGain=row.amount!==null?events.find(item=>item.delta>0):null
  const label=row.amount!=null?'Оценка пенсии в месяц':future?'Прогноз на '+profileDate(plan.threshold):'Пенсионная выслуга'
- const target=x.w<7200?7200:Math.min(11520,(Math.floor(x.w/360)+1)*360)
- const next=plan.next&&plan.at(plan.next)
  return `<div class="profile"><div class="summit">${art}${label}
  <div class="big ${row.amount!=null?'profile-value':''}">${value==null?displayDays(x.w):money(value)}</div>
+ ${nextGain?`<button id="nextGain" onclick="forecastOn('${nextGain.day.toISOString().slice(0,10)}')">${icon('up',16)}+${money(nextGain.delta)} с ${profileDate(nextGain.day)}</button>`:''}
  <button onclick="go('quick')">${pay?'Как рассчитано':'Указать оклады'} ${icon('arrow',14)}</button></div>
  <div class="card summaryCard"><div class="spread"><b>Пенсионная выслуга</b>${x.pct?'<span class="badge">Пенсия '+x.pct+'%</span>':''}</div>
  <div class="tenure ${row.amount==null?'profile-value':''}">${displayDays(x.w)}</div>
- <div class="track"><i style="width:${Math.min(100,x.w*100/target)}%"></i></div>
- <small>${next?'До '+next.pct+'% · '+countdown(x.day,plan.next):x.pct===85?'Достигнут максимум 85%':x.w<7200?'До 20 лет не хватает '+displayDays(7200-x.w):'По завершённым периодам'}</small>
- ${line('Календарная',displayDays(x.cal))}
+ ${visitSummary(row)}
+ ${goalPanel(plan,pay)}
  ${minimumNote((future||row).parts)}
  ${pay?.preview?'<small>Предварительная оценка. Проверьте право на пенсию.</small>':''}
- <details><summary>Подробнее о выслуге</summary>${line('Для надбавки',x.bonusDays===null?'Нужно уточнить':displayDays(x.bonusDays))}
+ <details><summary>Подробнее о выслуге</summary>
+ ${line('Календарная',displayDays(x.cal))}
+ ${line('Для надбавки',x.bonusDays===null?'Нужно уточнить':displayDays(x.bonusDays))}
  ${pay?line(pay.auto?'Надбавка по периодам':'Надбавка вручную',row.bonus+'%'):''}
  ${pay?.auto&&pay.savedBonus!==null&&pay.savedBonus!==row.bonus?'<p>Сохранено '+pay.savedBonus+'%. В прогнозе используется надбавка по периодам.</p>':''}
+ ${plan.active?'<small>Таймер идёт до начала расчётной даты. Выслуга обновляется по дням и включает последний день службы. Прогноз предполагает прежние условия службы без индексации.</small>':''}
  <small>Пенсионная выслуга и выслуга для надбавки считаются отдельно. Сверьте льготы с кадровым расчётом.</small></details></div>
- </div>${shortcuts()}${nextEvents(plan,pay)}`
+ </div>${shortcuts()}${nextEvents(plan,pay,events)}`
 }
 function renderTimeline(){
  const rows=periods().map((p,i)=>({...p,i})).filter(p=>p.start).sort((a,b)=>b.start.localeCompare(a.start))

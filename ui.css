@@ -225,3 +225,45 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 #northFields .grid label:not(.checkrow){margin-top:10px}
 #movePanel>small:last-child{margin-top:16px}
 #movePanel input::placeholder{color:var(--muted);opacity:1}
+
+/* Цель и изменения выслуги */
+.summaryCard .goalPanel{margin:12px 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+#editGoal{display:flex;align-items:center;gap:7px;min-height:44px;background:none;color:var(--accent);width:100%;margin:2px 0 0;padding:0;font-size:15px}
+#editGoal strong{margin-left:auto}
+.goalPanel .track{margin:2px 0 12px}
+.goalTime,.goalPay{display:flex;justify-content:space-between;align-items:baseline;gap:5px 12px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.goalTime time,.goalPay b{font-weight:650;color:var(--ink)}
+.goalPay{margin-top:7px}
+.goalDone,.eventGain{display:block;color:var(--gain)}
+.eventGain{font-size:15px;margin-top:3px}
+#nextEvents .event{gap:12px;min-height:78px;padding:12px 0}
+#nextEvents .event>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+#nextEvents+.muted,#nextEvents+small{display:block;margin:10px 4px 18px;font-size:13px}
+.summaryCard .visitSummary{margin:12px 0;background:var(--soft);border-radius:16px;padding:0 12px}
+.visitSummary summary{padding:10px 0;list-style:none;position:relative;padding-right:16px;line-height:1.45}
+.visitSummary summary::-webkit-details-marker{display:none}
+.visitSummary summary:after{content:'';position:absolute;top:calc(50% - 5px);right:2px;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.visitSummary[open] summary:after{transform:rotate(225deg)}
+.visitSummary summary span{font-size:13px;color:var(--muted);font-weight:500;display:block;margin-bottom:3px}
+.visitSummary summary b{color:var(--ink);font-size:15px}
+.visitSummary[open]{padding-bottom:12px}
+.visitSummary .line{font-size:14px;flex-wrap:wrap;margin-top:4px;padding-top:6px;gap:4px 8px}
+.visitSummary small,.summaryCard details>small{display:block;margin-top:12px}
+#goalForm .goalCancel{display:grid;place-items:center;min-height:44px;width:44px;margin:0;padding:0;border-radius:50%}
+#goalForm p{font-size:15px;color:var(--muted)}
+.goalOptions{display:flex;gap:8px;margin:16px 0}
+.goalOptions button{flex:1;min-height:44px;margin:0;padding:6px 2px;font-size:15px}
+#goalForm .goalOptions button[aria-pressed=true]{color:var(--surface);background:var(--accent);box-shadow:none}
+#goalForm label{display:block;margin-bottom:8px}
+#goalForm input{margin:0;font-size:17px}
+#goalPreview{margin:10px 0 16px;font-size:14px}
+#goalYears[aria-invalid=true]+#goalPreview{color:var(--ink);font-weight:bold}
+#goalForm small{display:block;margin-top:12px}
+@media(max-width:365px){
+ .goalTime,.goalPay{font-size:13px}
+ .goalTime time{font-size:15px}
+ .goalOptions button{font-size:14px}
+}
+
+.summit #nextGain{display:flex;width:fit-content;max-width:100%;margin:-5px 0 12px;color:#c0ffe3;background:#0a3570ed;font-size:14px;min-height:36px;padding:7px 12px;flex-wrap:wrap}
+.summit #nextGain svg{flex-shrink:0}
