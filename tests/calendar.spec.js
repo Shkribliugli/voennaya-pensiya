@@ -130,6 +130,8 @@ test('Отмена системного меню оставляет скачив
   },configurable:true})
  })
  await page.click('#homeReminders')
+ await expect(page.locator('#reminderEvent option:checked')).toHaveText('31.12.2026 · 20 лет')
+ await expect(page.locator('#reminderPreview')).toContainText('20 лет выслуги')
  await page.selectOption('#reminderLead','0')
  await page.click('#exportCalendar')
  expect(await page.evaluate(()=>window.shared)).toBe('pension-2026-12-31.ics')

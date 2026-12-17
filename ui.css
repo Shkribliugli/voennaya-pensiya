@@ -292,5 +292,6 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 #reminderDialog p{margin:6px 0 12px}
 @media(max-width:365px){
  #reminderDialog{padding:16px}
+ #reminderDialog select{padding-inline:6px}
  #reminderDialog button.full{font-size:15px;padding-inline:8px}
 }

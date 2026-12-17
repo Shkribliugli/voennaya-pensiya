@@ -155,7 +155,7 @@ function openReminders(){
  const status=$('calendarStatus'),primary=$('exportCalendar'),fallback=$('downloadCalendar')
  let event=first
  function options(){
-  select.replaceChildren(...events.map(e=>new Option((e.lead!==null?'● ':'')+profileDate(e.day)+' · '+e.title,e.iso)))
+  select.replaceChildren(...events.map(e=>new Option((e.lead!==null?'● ':'')+profileDate(e.day)+' · '+(e.service?yearText(e.service):e.title),e.iso)))
   select.value=event.iso
  }
  function labels(){
