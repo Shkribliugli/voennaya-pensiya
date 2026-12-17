@@ -783,6 +783,10 @@ test('Отчёт о пенсии скачивается как PDF',async({page}
  const data=await fs.readFile(await (await download).path())
  expect(data.subarray(0,5).toString()).toBe('%PDF-')
  expect(data.subarray(-20).toString()).toContain('%%EOF')
+ // Встроенный шрифт и текст формулы должны содержать знак умножения U+00D7.
+ const pdf=data.toString('latin1')
+ expect(pdf).toContain('<00d7> <00d7>')
+ expect(pdf).toContain('002000d70020')
 })
 
 test('После выгрузки копии напоминание скрывается на 30 дней',async({page})=>{
