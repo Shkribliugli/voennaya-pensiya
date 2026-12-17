@@ -1431,3 +1431,131 @@ test('Отступы и ширина полей переезда на телеф
   expect(layout.space).toBeGreaterThanOrEqual(32)
  }
 })
+
+test('Минимум по ст. 15 применяется до района и отдельно от повышения по ст. 45',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-17T05:00:00Z'))
+ await page.reload()
+ await calculate(page)
+ await page.fill('#post','7500')
+ await page.fill('#rank','2500')
+ await page.fill('#bonusyears','0')
+ await page.selectOption('#coefpreset','100')
+ await page.fill('#region','1,3')
+ await page.click('#pf [type=submit]')
+ await expect(page.locator('#pres .amount')).toHaveText('12 251,36 ₽')
+ await expect(page.locator('#pres')).toContainText('Применён минимум по ст. 15')
+ await expect(page.locator('#pres')).toContainText('5 000,00 ₽')
+ await expect(page.locator('#pres')).toContainText('24 года · 62%')
+ await page.check('#veteran')
+ await page.check('#notWorking')
+ await page.selectOption('#dependents','1')
+ await page.click('#pf [type=submit]')
+ const report=await page.evaluate(()=>{
+  const original=makeTextPDF
+  let rows
+  try{
+   makeTextPDF=(data,name)=>{rows=data;return original(data,name)}
+   printResult('pension')
+  }finally{makeTextPDF=original}
+  return {value:last.value,rows:rows.map(r=>r.t).join(' '),details:last.details}
+ })
+ expect(report.value).toBeCloseTo(9424.12*(1.32*1.3+0.32))
+ expect(report.rows).toMatch(/Основная часть 12\s*251,36/)
+ expect(report.details['Основная пенсия']).toMatch(/12\s*251,36/)
+ await page.fill('#post','0')
+ await page.fill('#rank','0')
+ await page.click('#pf [type=submit]')
+ await expect(page.locator('#pres .error')).toContainText('оклады')
+})
+
+test('Одна сумма на дату 20 лет в мастере, истории, профиле и обоих калькуляторах',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-31T05:00:00Z'))
+ await page.reload()
+ await page.evaluate(()=>{
+  startWizard(false)
+  wp=[{agency:'Минобороны',kind:'Служба по контракту',start:'2009-01-01',end:'',ongoing:true,factor:'1',allowfactor:'1'}]
+  answers={agency:'Минобороны',post:'30000',rank:'10000',coef:'100',region:'1'}
+  jumpW(14)
+ })
+ await expect(page.locator('#wiz')).toContainText('31.12.2028')
+ await expect(page.locator('#wiz .amount')).toHaveText('26 000,00 ₽')
+ await page.getByText('Сохранить данные',{exact:true}).click()
+ await expect(page.locator('#dashboard .big').first()).toHaveText('26 000,00 ₽')
+ await expect(page.locator('#bonus')).toHaveValue('25')
+ await expect(page.locator('#pres .amount')).toHaveText('26 000,00 ₽')
+ const record=await page.evaluate(()=>load('vp_history',[])[0])
+ expect(record.value).toBe(26000)
+ expect(record.details['Надбавка за выслугу']).toBe('30%')
+ expect(record.details['Выслуга для надбавки на эту дату']).toBe('20 лет')
+ await page.evaluate(()=>go('quick'))
+ await expect(page.locator('#quick .exitTotal')).toHaveText('26 000,00 ₽')
+ await page.evaluate(()=>go('pension'))
+ await page.check('#manualbonus')
+ await page.fill('#bonus','20')
+ await page.click('#pf [type=submit]')
+ await expect(page.locator('#pres .amount')).toHaveText('24 000,00 ₽')
+})
+
+test('После увольнения с выслугой меньше 20 лет мастер сохраняет только стаж',async({page})=>{
+ await page.evaluate(()=>{
+  startWizard(false)
+  wp=[{agency:'Минобороны',kind:'Служба по контракту',start:'2006-01-01',end:'2025-12-29',ongoing:false,factor:'1',allowfactor:'1'}]
+  answers={agency:'Минобороны',post:'30000',rank:'10000',coef:'100',region:'1'}
+  jumpW(14)
+ })
+ await expect(page.locator('#wiz .amount')).toHaveCount(0)
+ await expect(page.locator('#wiz')).toContainText('проверки смешанного стажа')
+ await page.getByText('Сохранить данные',{exact:true}).click()
+ expect(await page.evaluate(()=>load('vp_history',[])[0])).toMatchObject({kind:'serviceDays',value:null})
+ await expect(page.locator('#pres .amount')).toHaveCount(0)
+})
+
+test('Срок действия ставок и ручная проверка минимума после индексации',async({page})=>{
+ await page.clock.setFixedTime(new Date('2028-01-01T04:00:00Z'))
+ // Переходим в чистый профиль. Первый сохраняет выбранную долю при уходе.
+ await page.evaluate(()=>localStorage.setItem('vp_active','1'))
+ await page.reload()
+ await expect(page.locator('#coef')).toHaveValue('')
+ await expect(page.locator('#socialBase')).toHaveValue('')
+ const values=await page.evaluate(()=>{
+  const parts=()=>pensionParts(8000,2000,0,50,100,1)
+  const unknown=minimumNote(parts())
+  $('socialBase').value='10000'
+  const manual=parts()
+  const above=pensionParts(13000,8000,0,50,100,1)
+  return [unknown,manual.main,above.main,calculationNotes(above)['Применён минимум по ст. 15']??null,['2025-12-31','2026-01-01','2027-12-31','2028-01-01'].map(defaultShare)]
+ })
+ expect(values[0]).toContain('не проверен')
+ expect(values.slice(1)).toEqual([10000,10500,null,['','93.59','97.34','']])
+})
+
+test('Командировка на 29 февраля меняет только пенсионную выслугу',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const trip={start:'2024-02-29',end:'2024-02-29',factor:'3'}
+  const period={agency:'Минобороны',kind:'Служба по контракту',start:'2024-02-01',end:'2024-02-29',ongoing:false,factor:'1.5',allowfactor:'1',trips:[trip]}
+  const x=servicePlan([period],date('2024-03-01')).start
+  return [x.cal,x.w,x.bonusDays]
+ })
+ expect(result).toEqual([30,46,30])
+})
+
+test('За пределами справочника мастер проверяет долю и принимает введённую базу',async({page})=>{
+ await page.clock.setFixedTime(new Date('2028-05-01T04:00:00Z'))
+ await page.evaluate(()=>localStorage.setItem('vp_active','1'))
+ await page.reload()
+ await page.evaluate(()=>{
+  startWizard(false)
+  wp=[{agency:'Минобороны',kind:'Служба по контракту',start:'2001-01-01',end:'2020-12-31',ongoing:false,factor:'1',allowfactor:'1'}]
+  answers={agency:'Минобороны',post:'7000',rank:'3000',region:'1'}
+  jumpW(24)
+ })
+ await page.fill('#wshare','101')
+ await page.click('#wiz [onclick="nextW()"]')
+ await expect(page.locator('#we')).toContainText('долю')
+ await page.fill('#wshare','96,5')
+ await page.fill('#wsocial','12000')
+ await page.click('#wiz [onclick="nextW()"]')
+ await expect(page.locator('#wiz .amount')).toHaveText('12 000,00 ₽')
+ await expect(page.locator('#wiz')).toContainText('Применён минимум по ст. 15')
+ await expect(page.locator('#wiz')).toContainText('Проверьте указанную долю')
+})

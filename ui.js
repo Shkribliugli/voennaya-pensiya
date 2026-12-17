@@ -102,6 +102,7 @@ function overview(plan,pay){
  <div class="track"><i style="width:${Math.min(100,x.w*100/target)}%"></i></div>
  <small>${next?'До '+next.pct+'% · '+countdown(x.day,plan.next):x.pct===85?'Достигнут максимум 85%':x.w<7200?'До 20 лет не хватает '+displayDays(7200-x.w):'По завершённым периодам'}</small>
  ${line('Календарная',displayDays(x.cal))}
+ ${minimumNote((future||row).parts)}
  ${pay?.preview?'<small>Предварительная оценка. Проверьте право на пенсию.</small>':''}
  <details><summary>Подробнее о выслуге</summary>${line('Для надбавки',x.bonusDays===null?'Нужно уточнить':displayDays(x.bonusDays))}
  ${pay?line(pay.auto?'Надбавка по периодам':'Надбавка вручную',row.bonus+'%'):''}
@@ -181,7 +182,7 @@ function renderQuick(){
    const x=plan.threshold?plan.at(plan.threshold):plan.start
    const r=scenario(x,pay)
    if(r.amount!=null)brief=`<div class="card"><small>${plan.threshold?'Прогноз на '+profileDate(plan.threshold):'Оценка по периодам в месяц'}</small><div class="exitTotal">${money(r.amount)}</div>
-   <details><summary>Как рассчитано</summary>${line('Оклады',money(pay.p+pay.r))}${line('Надбавка к окладам',r.bonus+'%')}${line('Процент пенсии',r.pct+'%')}${line('Доля довольствия',pay.c+'%')}${line('Коэффициент',pay.k)}${additionalLines(pay.k)}<small>Справочная оценка. Подтвердите право на пенсию в пенсионном органе.</small></details></div>`
+   <details><summary>Как рассчитано</summary>${line('Оклады',money(pay.p+pay.r))}${line('Надбавка к окладам',r.bonus+'%')}${line('Процент пенсии',r.pct+'%')}${line('Доля довольствия',pay.c+'%')}${line('Коэффициент',pay.k)}${calculationLines(r.parts)}${additionalLines(pay.k)}<small>Справочная оценка. Подтвердите право на пенсию в пенсионном органе.</small></details></div>`
   }
  }catch{}
  try{extra=money(extraTotal(num(val('region'))))}catch{}
