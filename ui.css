@@ -269,16 +269,16 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 .summit #nextGain svg{flex-shrink:0}
 
 /* Персональные напоминания */
-.reminderLink{display:flex;align-items:center;width:100%;gap:9px;min-height:44px;background:var(--soft);border-radius:16px;color:var(--accent);box-shadow:none;padding:10px 12px;text-align:left;font-size:15px;margin:12px 0 0}
-.reminderLink svg{flex-shrink:0}
-.reminderLink svg:last-child{margin-left:auto}
+.reminderLink,.indexLink{display:flex;align-items:center;width:100%;gap:9px;min-height:44px;background:var(--soft);border-radius:16px;color:var(--accent);box-shadow:none;padding:10px 12px;text-align:left;font-size:15px;margin:12px 0 0}
+.reminderLink svg,.indexLink svg{flex-shrink:0}
+.reminderLink svg:last-child,.indexLink svg:last-child{margin-left:auto}
 .reminderLink.due{background:var(--mint);color:var(--gain)}
 .reminderLink small{display:block;color:inherit;margin-top:3px;font-size:13px;font-weight:500}
-#forecastReminders{background:var(--panel,var(--surface));box-shadow:var(--depth)}
-#reminderDialog{width:min(94vw,440px);max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:24px;padding:20px;background:var(--floating,var(--surface));color:var(--ink);box-shadow:var(--depth);-webkit-backdrop-filter:var(--blur,none);backdrop-filter:var(--blur,none)}
-#reminderDialog::backdrop{background:#07122699}
+#forecastReminders,#forecastIndex,#resultIndex{background:var(--panel,var(--surface));box-shadow:var(--depth)}
+#reminderDialog,#indexDialog{width:min(94vw,440px);max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:24px;padding:20px;background:var(--floating,var(--surface));color:var(--ink);box-shadow:var(--depth);-webkit-backdrop-filter:var(--blur,none);backdrop-filter:var(--blur,none)}
+#reminderDialog::backdrop,#indexDialog::backdrop{background:#07122699}
 #reminderHeading{margin:0;font-size:21px}
-#closeReminders{display:grid;place-items:center;min-height:44px;width:44px;padding:0;margin:0;border-radius:50%}
+#closeReminders,#indexClose{display:grid;place-items:center;min-height:44px;width:44px;padding:0;margin:0;border-radius:50%}
 #reminderDialog label:not(.checkrow){display:block;margin:16px 0 6px}
 #reminderDialog select{margin:0;max-width:100%;min-width:0;width:100%;font-size:16px}
 #reminderDialog small{display:block;line-height:1.45;font-size:14px;margin:6px 0 0}
@@ -301,3 +301,35 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 #usagePanel details p:last-child{margin-bottom:0}
 #usagePanel summary{color:var(--accent);line-height:1.45}
 #usageStatus:not(:empty){font-size:15px;margin-top:12px}
+
+/* Сравнение пенсии при изменении одной ставки */
+#resultIndex{margin-bottom:14px}
+#indexDialog{overflow-wrap:anywhere;line-height:1.45}
+#indexTitle{margin:0;font-size:21px;line-height:1.2}
+#indexDialog label{display:block;margin:16px 0 7px}
+#indexDialog :is(input,select){margin:0;max-width:100%;width:100%;font-size:16px}
+#indexDialog input::placeholder{color:var(--muted);opacity:1}
+#indexBody{font-size:15px}
+#indexDialog small,#indexComparison{font-size:14px;display:block;line-height:1.5}
+#indexBody>small,#indexComparison{margin-top:14px}
+.indexInfo,.indexProfile{margin:14px 0}
+.indexProfile{color:var(--muted)}
+.indexInfo p{margin:10px 0 0}
+.indexApplied{font-weight:600;color:var(--gain)}
+.indexResult{background:var(--soft);border-radius:18px;padding:14px 16px}
+#indexDelta{font-size:clamp(23px,6.8vw,30px);display:block;color:var(--accent);line-height:1.35}
+.indexPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr));gap:8px;margin-top:12px}
+.indexPair b{font-size:16px;display:block}
+.indexResult :is(b,strong),#indexDialog .line b{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#indexDialog .line{flex-wrap:wrap}
+#indexDialog .line b{margin-left:auto}
+#indexDialog details{margin-top:14px}
+#indexDialog summary{color:var(--accent);padding-block:6px;line-height:1.4}
+#indexDialog .indexSources a{display:block;line-height:1.45;padding:10px 0}
+@media(max-width:385px){
+ #indexDialog{padding:16px}
+ #indexTitle{font-size:19px}
+ #indexDialog select{padding-inline:7px}
+ .indexPair{grid-template-columns:1fr}
+ .indexPair>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+}

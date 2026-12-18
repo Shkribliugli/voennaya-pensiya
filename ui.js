@@ -264,6 +264,7 @@ function overview(plan,pay,reminders){
  ${visitSummary(row)}
  ${goalPanel(plan,pay)}
  ${reminderButton(reminders,'home')}
+ ${indexationButton('home')}
  ${minimumNote((future||row).parts)}
  ${pay?.preview?'<small>Предварительная оценка. Проверьте право на пенсию.</small>':''}
  <details><summary>Подробнее о выслуге</summary>

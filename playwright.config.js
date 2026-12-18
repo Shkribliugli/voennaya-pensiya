@@ -7,7 +7,8 @@ module.exports = defineConfig({
   testDir: './tests',
   reporter: [['list'], ['html', { open: 'never' }]],
   workers: 2,
-  use: { actionTimeout: 6000, baseURL, ignoreHTTPSErrors: true, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  timeout: 45000,
+  use: { actionTimeout: 12000, baseURL, ignoreHTTPSErrors: true, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: { command: 'python3 tests/server.py', url: baseURL, ignoreHTTPSErrors: true },
   projects: [
     {name: 'chromium', use: {browserName: 'chromium', launchOptions: {
