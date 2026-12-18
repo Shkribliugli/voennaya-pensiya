@@ -88,12 +88,14 @@ test('Без данных или при завершённой короткой 
 test('Минимум, иждивенец, ветеран и обе выплаты по уходу при районном коэффициенте 1,3',async({page})=>{
  const result=await page.evaluate(()=>{
   const person={p:8000,r:2000,b:0,pct:50,c:93.59,k:1.3}
+  const floor=indexCompare(person,'base')
+  const difference=indexDelta(floor.before.total,floor.after.total)
   $('notWorking').checked=true
   $('dependents').value='1'
   $('veteran').checked=true
   $('care').checked=true
   $('careExtra').value='1234'
-  return {base:indexCompare(person,'base'),share:indexCompare(person,'share'),field:$('socialBase').value}
+  return {difference,base:indexCompare(person,'base'),share:indexCompare(person,'share'),field:$('socialBase').value}
  })
  for(const [which,amount] of [['before',8824.08],['after',9424.12]]){
   const row=result.base[which]
@@ -103,6 +105,7 @@ test('Минимум, иждивенец, ветеран и обе выплат�
  }
  expect(result.share.after.total).toBe(result.share.before.total)
  expect(result.field).toBe('9424,12')
+ expect(result.difference).toMatch(/\+780,06/)
 })
 
 test('Индивидуальные 100% сохраняются, без доплат выше минимума апрельское изменение даёт 0 ₽',async({page})=>{
