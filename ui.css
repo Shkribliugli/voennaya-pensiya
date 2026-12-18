@@ -295,3 +295,9 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
  #reminderDialog select{padding-inline:6px}
  #reminderDialog button.full{font-size:15px;padding-inline:8px}
 }
+
+#usagePanel .checkrow{min-height:44px;margin:10px 0;gap:12px}
+#usagePanel p{font-size:15px;line-height:1.55;margin:10px 0 16px}
+#usagePanel details p:last-child{margin-bottom:0}
+#usagePanel summary{color:var(--accent);line-height:1.45}
+#usageStatus:not(:empty){font-size:15px;margin-top:12px}

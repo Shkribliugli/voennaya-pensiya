@@ -54,7 +54,7 @@ function bootUI(){
   el.insertAdjacentHTML('beforeend',icon('arrow',16))
  }
 }
-function go(id){
+function go(id,initial=false){
  clearTimeout(goalTimer)
  $('savedNotice').hidden=true
  const tab=({pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
@@ -65,6 +65,7 @@ function go(id){
   if(b.dataset.page===tab)b.setAttribute('aria-current','page')
   else b.removeAttribute('aria-current')
  })
+ if(id!=='wizard')window.vpUsage?.hit(id==='history'?'history':tab,initial)
  if(id==='settings')$('settingsExtra').hidden=false
  if(id==='pension')updatePreview()
  if(id==='history')showHistory()
