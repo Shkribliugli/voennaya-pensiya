@@ -1,0 +1,557 @@
+// Денежное довольствие за полный месяц. Внутренние суммы в копейках, ставки в сотых долях процента.
+const income=(()=>{
+ const key='vp_income'
+ const credits=['post','rank','service','grade','secret','special','district','north','premium','other']
+ const labels=['Оклад по должности','Оклад по званию','За выслугу','Классность','За секретность','Особые условия','Районное повышение','Северная надбавка','Премия','Другие начисления']
+ const baseRates=[[2400000,13],[5000000,15],[20000000,18],[50000000,20],[Infinity,22]]
+ const localRates=[[5000000,13],[Infinity,15]]
+ const format=c=>money(c/100)
+ const delta=c=>(c>0?'+':'')+format(c)
+ const pct=n=>(n/100).toLocaleString('ru-RU')+'%'
+ const asText=c=>String(c/100).replace('.',',')
+ const round=(n,d)=>Math.floor((n+d/2)/d)
+ const part=(c,percent)=>round(c*percent,10000)
+ function readAmount(raw,label,max=999999999,required=false){
+  const value=String(raw??'').trim().replace(/[\s\u202f]/g,'').replace(',','.')
+  if(!value&&!required)return 0
+  if(!/^\d{1,9}(\.\d{1,2})?$/.test(value)||Number(value)>max)
+   throw Error(label+' - укажите число от 0 до '+max.toLocaleString('ru-RU')+', до двух знаков после запятой.')
+  const [whole,tail='']=value.split('.')
+  return Number(whole)*100+Number(tail.padEnd(2,'0'))
+ }
+ function taxYtd(cents,scale){
+  let base=0,tax=0
+  for(const [ceiling,rate] of scale){
+   tax+=(Math.min(cents,ceiling*100)-base)*rate
+   if(cents<=ceiling*100)break
+   base=ceiling*100
+  }
+  return round(tax,10000)*100
+ }
+ const monthOK=m=>/^20\d\d-(0[1-9]|1[0-2])$/.test(m)
+ function calculate(v,prior=null){
+  if(!monthOK(v.month))throw Error('Выберите месяц расчёта.')
+  const post=readAmount(v.post,'Оклад по должности',10000000,true)
+  const rank=readAmount(v.rank,'Оклад по званию',10000000,true)
+  const salary=post+rank
+  if(!salary)throw Error('Укажите оклады по должности и званию.')
+  const rates={
+   service:readAmount(v.service,'Надбавка за выслугу',100,true),
+   grade:readAmount(v.grade,'Классность',30),
+   secret:readAmount(v.secret,'Секретность',65),
+   special:readAmount(v.special,'Особые условия',100),
+   north:readAmount(v.north,'Северная надбавка',100),
+   district:readAmount(v.district,'Районный коэффициент',3,true)-100
+  }
+  if(rates.district<0)throw Error('Районный коэффициент должен быть не меньше 1.')
+  const items={post,rank,service:part(salary,rates.service)}
+  for(const k of ['grade','secret','special'])items[k]=part(post,rates[k])
+  const base=salary+items.service+items.grade+items.secret+items.special
+  items.district=round(base*rates.district,100)
+  items.north=part(base,rates.north)
+  if(v.unit==='rub')items.premium=readAmount(v.premium,'Премия')
+  else{
+   rates.premium=readAmount(v.premium,'Премия',300)
+   items.premium=part(salary,rates.premium)
+  }
+  items.other=readAmount(v.other,'Другие начисления')
+  const gross=base+items.district+items.north+items.premium+items.other
+  const local=v.specialTax?gross:items.district+items.north
+  const common=gross-local
+  // Для сравнения сохраняем одну базу на начало месяца за обоими вариантами.
+  const months=Number(v.month.slice(5))-1
+  const deduction=v.taxMode==='manual'||v.specialTax?0:readAmount(v.deduction,'Налоговый вычет')
+  if(deduction>common)throw Error('Вычет не может превышать основную базу за месяц.')
+  const manual=v.taxMode==='manual'
+  const previous=prior||(!months||manual?{common:0,local:0}:v.taxMode==='actual'?{
+   common:readAmount(v.pastBase,'Основная база с января',999999999,true),
+   local:readAmount(v.pastLocal,'Отдельная база с января',999999999,true)
+  }:{common:(common-deduction)*months,local:local*months})
+  const taxCommon=taxYtd(previous.common+common-deduction,baseRates)-taxYtd(previous.common,baseRates)
+  const taxLocal=taxYtd(previous.local+local,localRates)-taxYtd(previous.local,localRates)
+  const tax=manual?readAmount(v.tax,'НДФЛ из листка',999999999,true):taxCommon+taxLocal
+  const withheld=readAmount(v.withheld,'Прочие удержания')
+  if(tax+withheld>gross)throw Error('Налог и удержания превышают начисления. Проверьте суммы.')
+  const net=gross-tax-withheld
+  const paid=String(v.paid??'').trim()===''?null:readAmount(v.paid,'Полученная сумма')
+  return {items,rates,salary,base,gross,common:common-deduction,local,deduction,previous,manual,taxCommon,taxLocal,tax,withheld,net,paid}
+ }
+ const template={
+  month:'',agency:'',type:'',post:'',rank:'',postChoice:'',rankChoice:'',linked:true,
+  service:'0',autoService:true,years:'',grade:'0',secret:'',special:'',premium:'',unit:'percent',other:'',
+  place:'',district:'1',autoPlace:true,north:'',taxMode:'estimate',specialTax:false,
+  pastBase:'',pastLocal:'',deduction:'',tax:'',withheld:'',paid:''
+ }
+ function validInput(v){
+  return !!v&&typeof v==='object'&&!Array.isArray(v)&&typeof v.month==='string'&&monthOK(v.month)&&
+   Object.keys(v).length===Object.keys(template).length&&Object.keys(template).every(k=>
+    Object.hasOwn(v,k)&&typeof v[k]===typeof template[k]&&(typeof v[k]!=='string'||v[k].length<=(k==='place'?270:90)))&&
+   [...$('agency').options].some(opt=>opt.value===v.agency)&&(!v.type||payTypes[v.agency]?.some(([t])=>t===v.type))&&
+   ['estimate','actual','manual'].includes(v.taxMode)&&['percent','rub'].includes(v.unit)&&['0','5','10','20','30'].includes(v.grade)
+ }
+ function valid(data){
+  return data&&typeof data==='object'&&!Array.isArray(data)&&
+   (data.draft===null||validInput(data.draft))&&Array.isArray(data.records)&&data.records.length<=1200&&
+   data.records.every(r=>r&&validInput(r.input)&&Number.isSafeInteger(r.net)&&r.net>=0&&Number.isSafeInteger(r.gross)&&r.gross>=r.net&&
+    Array.isArray(r.lines)&&r.lines.length<=40&&r.lines.every(line=>Array.isArray(line)&&line.length===2&&line.every(t=>typeof t==='string'&&t.length<=500)))&&
+   new Set(data.records.map(r=>r.input.month)).size===data.records.length
+ }
+ const readData=()=>load(key,{draft:null,records:[]})
+ const thisMonth=()=>today().slice(0,7)
+ function monthName(month){
+  const s=new Date(month+'-01T12:00Z').toLocaleDateString('ru-RU',{year:'numeric',month:'long',timeZone:'UTC'})
+  return s.charAt(0).toUpperCase()+s.slice(1).replace(/\s*г\.$/,'')
+ }
+ function rateFor(place){
+  if(!place)return ''
+  const point=localPoint(place)
+  return point==null?'':rateText(point)
+ }
+ function profileSource(month){
+  const ps=periods().filter(p=>p.start)
+  const formAgency=$('agency').value
+  const when=month===thisMonth()?today():new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10)
+  const rows=ps.filter(p=>p.start<=when).map(p=>p.ongoing||p.end>when?{...p,ongoing:true,end:''}:p)
+  const active=rows.find(p=>p.ongoing)
+  const agency=(!$('post').value&&!$('rank').value&&active?.agency)||formAgency
+  let service='',note=''
+  const manual=$('manualbonus').checked&&agency===formAgency&&$('bonus').value.trim()
+  if(active&&active.agency===agency&&active.kind==='Служба по контракту'&&supportsAllowance(agency)&&!(manual&&month===thisMonth())){
+   try{
+    const days=allowanceStats(rows,date(when))
+    if(days!=null){
+     service=String(bonusRate(Math.floor(days/360)))
+     note=displayDays(days)+' для надбавки на '+profileDate(date(when))
+    }
+   }catch{}
+  }
+  if(!service&&month===thisMonth()&&agency===formAgency&&$('bonus').value.trim()&&(manual||!ps.length)){
+   service=$('bonus').value
+   note='Из расчёта пенсии. Сверьте с расчётным листком.'
+  }
+  return {agency,type:agency===formAgency?$('payType').value:'',post:$('post').value,rank:$('rank').value,service,note,place:active?.servicePlace||''}
+ }
+ function monthly(input,month){
+  return {...input,month,paid:'',pastBase:'',pastLocal:'',tax:''}
+ }
+ function current(){
+  const {draft}=readData()
+  let input=draft?{...draft}:{...template,month:thisMonth()}
+  if(input.month!==thisMonth())input=monthly(input,thisMonth())
+  sync(input)
+  return input
+ }
+ function sync(v){
+  const src=profileSource(v.month)
+  if(v.linked)Object.assign(v,{agency:src.agency,type:src.type,post:src.post,rank:src.rank,postChoice:'',rankChoice:''})
+  if(v.autoService)v.service=v.agency===src.agency&&v.type===src.type?src.service||'0':'0'
+  else if(v.years.trim())v.service=/^\d{1,2}$/.test(v.years.trim())?String(bonusRate(Number(v.years))):''
+  if(v.autoPlace){
+   v.place=src.place
+   v.district=v.place?rateFor(v.place):'1'
+  }
+  return src
+ }
+ function agencyText(v){
+  const type=payTypes[v.agency]?.find(([t])=>t===v.type)
+  return [v.agency,type?.[1]].filter(Boolean).join(' · ')
+ }
+ function breakdown(v,x){
+  const lines=[]
+  for(const [i,k] of credits.entries()){
+   if(!x.items[k]&&!['post','rank','service'].includes(k))continue
+   let formula=''
+   if(k==='district')formula=format(x.base)+' × '+pct(x.rates.district*100)
+   else if(k in x.rates)formula=format(k==='north'?x.base:['service','premium'].includes(k)?x.salary:x.items.post)+' × '+pct(x.rates[k])
+   lines.push([labels[i]+(formula?' · '+formula:''),format(x.items[k])])
+  }
+  lines.push(['Начислено',format(x.gross)])
+  if(!x.manual){
+   if(!v.month.endsWith('-01')){
+    lines.push([v.taxMode==='actual'?'До месяца по документам':'До месяца по оценке',format(x.previous.common+x.previous.local)])
+    if(x.previous.local)lines.push(['Из них по отдельной шкале',format(x.previous.local)])
+   }
+   if(x.deduction)lines.push(['Налоговый вычет',format(x.deduction)])
+   if(x.common)lines.push(['НДФЛ с основной базы '+format(x.common),format(x.taxCommon)])
+   if(x.local)lines.push(['НДФЛ с отдельной базы '+format(x.local),format(x.taxLocal)])
+  }
+  lines.push([x.manual?'НДФЛ по листку':'НДФЛ всего',format(x.tax)],['Прочие удержания',format(x.withheld)],['На руки',format(x.net)])
+  if(x.paid!=null)lines.push(['Получено',format(x.paid)],['Получено минус расчёт',delta(x.paid-x.net)])
+  return lines
+ }
+ const renderLines=rows=>rows.map(([name,value])=>line(escW(name),escW(value))).join('')
+ // Дополнительные типовые должности из отдельных приложений, без переноса разрядов между ведомствами.
+ function directory(agency,type){
+  const book=payBook(agency,type)
+  const append=(names,bases)=>names.forEach((name,i)=>book.posts.push([name,indexed2025(bases[i])]))
+  if(type==='mil'&&['Росгвардия','МЧС (ГПС)'].includes(agency)){
+   const rescue=agency==='МЧС (ГПС)'
+   append(['Командир отделения в '+(rescue?'спасательном':'стрелковом')+' взводе',
+    'Командир '+(rescue?'спасательного':'стрелкового')+' взвода',
+    'Командир '+(rescue?'спасательной':'стрелковой')+' роты',
+    'Командир '+(rescue?'спасательного отряда':'стрелкового батальона')],[15000,20000,22000,24000])
+  }
+  if(agency==='ФСБ')append(['Начальник отделения в отделе территориального органа безопасности',
+    'Начальник отдела территориального органа безопасности',
+    'Начальник территориального органа безопасности 1-й тарифной группы'],[34800,35400,43200])
+  if(agency==='МВД'||agency==='ФСИН'){
+   const police=agency==='МВД'
+   const where=police?'орган на районном уровне':'учреждение исполнения наказаний или СИЗО'
+   append((police?['Следователь / эксперт / инспектор','Старший следователь / эксперт / инспектор','Начальник отделения']:
+    ['Инспектор / инженер / психолог','Начальник караула / старший инспектор','Начальник отдела']).map(n=>n+' · '+where+'¹'),
+    [15000,15500,police?16500:19000])
+   book.note+=' ¹ В Москве, Санкт-Петербурге, Московской и Ленинградской областях для этих должностей действует повышение 10%. Введите итоговый оклад из листка.'
+  }
+  return book
+ }
+ function tabs(active){
+  return '<div class="segments incomeTabs" role="group" aria-label="Вид расчёта">'+
+   [['quick','Пенсия'],['earnings','Довольствие']].map(([id,title])=>
+    `<button type="button" aria-pressed="${id===active}" onclick="go('${id}')">${title}</button>`).join('')+'</div>'
+ }
+ function home(){
+  let v,x
+  try{
+   v=current()
+   if(!readData().draft&&!periods().some(p=>p.ongoing&&p.kind!=='Срочная служба'))v=null
+   if(v?.post&&v.rank&&(!payTypes[v.agency]||v.type))x=calculate(v)
+  }catch{}
+  return `<button type="button" id="incomeHome" onclick="go('earnings')">
+   <span class="incomeWallet">${icon('wallet',24)}</span>
+   <span>Денежное довольствие<b>${x?format(x.net):'Рассчитать на руки'}</b>
+   ${x?`<small>Оценка на руки · ${monthName(v.month)}</small>`:''}</span>${icon('arrow',18)}</button>`
+ }
+ const choice=(k,text,items=[])=>`<label class="incField">${text}<select id="inc-${k}" data-inc="${k}">${items.map(([id,n])=>`<option value="${id}">${n}</option>`).join('')}</select></label>`
+ const field=(k,text,hint='0')=>`<label class="incField">${text}<input id="inc-${k}" data-inc="${k}" autocomplete="off" inputmode="decimal" maxlength="16" placeholder="${hint}"></label>`
+ const toggle=(k,text)=>`<label class="checkrow">${text}<input type="checkbox" role="switch" id="inc-${k}" data-inc="${k}"></label>`
+ const group=(id,title,body,open=false)=>`<details class="card incGroup" id="inc-${id}" ${open?'open':''}><summary>${title}<small id="inc-${id}Note"></small></summary>${body}</details>`
+ function placeFields(prefix){
+  return `<label class="incField">Место службы<input type="search" maxlength="150" id="inc-${prefix}place" placeholder="Город или посёлок" autocomplete="off"></label>
+  <div class="incPlaces" id="inc-${prefix}results"></div>
+  ${field(prefix+'district','Районный коэффициент','Например, 1,3')}
+  <small id="inc-${prefix}placeInfo"></small>
+  ${field(prefix+'north','Северная надбавка, %')}
+  <small>Укажите подтверждённый процент по стажу в этой местности. Районный коэффициент и северная надбавка начисляются отдельно.</small>`
+ }
+ function payFields(prefix){
+  const text=prefix?'Новый оклад':'Оклад'
+  return choice(prefix+'postChoice','Разряд или должность')+field(prefix+'post',text+' по должности, ₽','Введите сумму')+
+   choice(prefix+'rankChoice','Звание')+field(prefix+'rank',text+' по званию, ₽','Введите сумму')
+ }
+ const sources=`<details class="card incSources"><summary>Правила и источники</summary>
+  <p>Оценка за полный месяц службы по контракту или со специальным званием. Для срочной службы действуют другие правила. За неполный месяц и при изменении условий в течение месяца сверьтесь с финансовой службой.</p>
+  <p>Выслуга и процент премии считаются от суммы окладов. Классность, секретность и особые условия зависят от должностного оклада. Районное повышение и северная надбавка применяются к окладам и этим четырём надбавкам, без премии.</p>
+  <p>Для налогового резидента РФ общая шкала составляет 13%, 15%, 18%, 20% и 22% с порогами 2,4 млн, 5 млн, 20 млн и 50 млн ₽. Отдельная шкала для районных и северных выплат составляет 13% до 5 млн ₽ и 15% с превышения. Повышенная ставка применяется только к превышению. Учтены доходы одного налогового агента.</p>
+  <a href="https://legalacts.ru/doc/federalnyi-zakon-ot-07112011-n-306-fz-s/">Военнослужащие · ст. 2 закона № 306-ФЗ</a>
+  <a href="https://legalacts.ru/doc/federalnyi-zakon-ot-19072011-n-247-fz-o/">Органы внутренних дел · ст. 2 закона № 247-ФЗ</a>
+  <a href="https://legalacts.ru/doc/federalnyi-zakon-ot-30122012-n-283-fz-o/">Другие службы · ст. 2 закона № 283-ФЗ</a>
+  <a href="https://legalacts.ru/doc/postanovlenie-pravitelstva-rf-ot-05122011-n-992/">Воинские должности · постановление № 992</a>
+  <a href="https://legalacts.ru/doc/postanovlenie-pravitelstva-rf-ot-03112011-n-878/">Оклады МВД · постановление № 878</a>
+  <a href="https://legalacts.ru/doc/postanovlenie-pravitelstva-rf-ot-16022013-n-128/">Оклады ФПС · постановление № 128</a>
+  <a href="https://legalacts.ru/doc/postanovlenie-pravitelstva-rf-ot-08122011-n-1022/">Оклады ФСИН · постановление № 1022</a>
+  <a href="https://legalacts.ru/doc/postanovlenie-pravitelstva-rf-ot-30122011-n-1237/">Коэффициенты · постановление № 1237</a>
+  <a href="https://legalacts.ru/doc/postanovlenie-pravitelstva-rf-ot-05122011-n-993/">Премия военнослужащих · постановление № 993</a>
+  <a href="https://www.consultant.ru/document/cons_doc_LAW_28165/9b06776ae7a39546ad4e3ba04bebef14baabf8d2/">Налоговые базы · ст. 210 НК РФ</a>
+  <a href="https://www.consultant.ru/document/cons_doc_LAW_28165/3e4bbd6dd9fb5dd4e9394f447653506e1d6fa3a9/">Ставки · ст. 224 НК РФ</a>
+  <a href="https://www.consultant.ru/document/cons_doc_LAW_28165/ecfd690acbabfd266e9d5c4ac0275726d4d0a7c1/">Удержание · ст. 226 НК РФ</a>
+  </details>`
+ const el=k=>$('inc-'+k)
+ const show=(k,yes)=>{el(k).hidden=!yes}
+ function render(savedInput){
+  const v=savedInput?{...savedInput}:current()
+  if(!v.post||!v.rank||payTypes[v.agency]&&!v.type)v.linked=false
+  const root=$('earnings')
+  root.innerHTML=tabs('earnings')+`<h1>Денежное довольствие</h1>
+   <div class="incMonth">${icon('cal',18)}<select id="inc-month" data-inc="month" aria-label="Расчётный месяц"></select></div>
+   <div id="inc-hero" class="incHero" aria-live="polite"></div>
+   <small class="incHelp">Оценка за полный месяц. Черновик текущего месяца сохраняется на устройстве. Прошлые месяцы сохраняйте в историю.</small>
+   ${group('base','Ведомство и оклады',
+    toggle('linked','Брать оклады из профиля')+
+    '<div id="inc-book">'+choice('agency','Ведомство')+choice('type','Вид службы')+payFields('')+'</div><small id="inc-bookNote"></small>'+
+    toggle('autoService','Определить выслугу автоматически')+field('years','Подтверждённая выслуга для надбавки, лет','Или укажите процент ниже')+field('service','Надбавка за выслугу, %')+'<small id="inc-serviceInfo"></small>',!v.post||!v.rank)}
+   ${group('extra','Надбавки и премия',
+    choice('grade','Классная квалификация',[['0','Нет'],['5','3-й класс · 5%'],['10','2-й класс · 10%'],['20','1-й класс · 20%'],['30','Мастер · 30%']])+
+    field('secret','За секретность, %')+field('special','Особые условия службы, %')+
+    '<small>Укажите только назначенные надбавки. Расчёт от оклада по должности.</small>'+
+    choice('unit','Как указать премию',[['percent','Процент от суммы окладов'],['rub','Сумма в рублях']])+
+    field('premium','Премия за месяц, %')+field('other','Другие начисления, ₽')+
+    '<small>Облагаемые выплаты без районного повышения. Если порядок другой, укажите итоговые суммы и НДФЛ по листку.</small>')}
+   ${group('region','Место службы и Север',toggle('autoPlace','Брать место из периодов службы')+placeFields(''),!v.district)}
+   ${group('taxes','НДФЛ и удержания',
+    choice('taxMode','Как посчитать НДФЛ',[['estimate','Автоматически'],['actual','По базе с начала года'],['manual','Сумма из листка']])+
+    '<small id="inc-taxHelp"></small><div id="inc-prev">'+field('pastBase','Основная налоговая база с января, ₽','Введите сумму')+field('pastLocal','База по отдельной шкале с января, ₽','Введите сумму')+'<small>До выбранного месяца, после вычетов. Если доходов не было, укажите 0.</small></div>'+
+    '<div id="inc-autoTax">'+toggle('specialTax','Всё довольствие по отдельной шкале')+
+    '<small>Только если вся сумма подпадает под п. 6.1 ст. 210 НК РФ. Для районных и северных выплат отдельная шкала применяется автоматически.</small>'+
+    field('deduction','Вычет из основной базы за месяц, ₽')+'</div>'+
+    field('tax','НДФЛ по листку, ₽','Введите сумму')+field('withheld','Другие удержания, ₽')+'<small>Например, алименты. Не включайте сюда НДФЛ.</small>')}
+   <div id="inc-summary" class="card">
+    <div id="inc-total" role="status"></div>
+    <details id="inc-details"><summary>Расчётный листок</summary><div id="inc-lines"></div></details>
+    ${field('paid','Получено за месяц, ₽','Для сверки, включая аванс')}
+    <div id="inc-diff" role="status"></div>
+    <button class="full" id="inc-save">Сохранить в историю</button>
+    <div id="inc-saved" role="status" hidden>Расчёт сохранён. <button class="secondary" onclick="go('history')">Открыть историю</button></div>
+   </div>
+   ${group('compare','Сравнить условия службы','<p>Измените одно или несколько условий. Пустое поле оставляет текущее значение. Сравнение не сохраняется.</p>'+
+    payFields('alt')+placeFields('alt')+field('altPension','Коэффициент для пенсии после переезда','Как в профиле')+
+    '<small>Пенсия зависит от места проживания. Перевод по службе сам по себе этот коэффициент не меняет.</small><div id="inc-vs" role="status"></div><button id="inc-reset" class="secondary full">Сбросить сравнение</button>')}
+   ${sources.replaceAll('<a ','<a target="_blank" rel="noopener noreferrer" ')}
+   <button id="inc-clear" class="secondary full">Сбросить черновик</button>`
+  for(const opt of $('agency').options)el('agency').add(new Option(opt.textContent,opt.value))
+  const now=thisMonth()
+  for(let y=+now.slice(0,4);y>=2026;y--)for(let m=12;m>0;m--){
+   const month=y+'-'+String(m).padStart(2,'0')
+   if(month<=now)el('month').add(new Option(monthName(month),month))
+  }
+  if(!el('month').options.length)el('month').add(new Option(monthName(now),now))
+  const alt={}
+  function options(){
+   const types=payTypes[v.agency]||[]
+   el('type').replaceChildren(new Option('Выберите вид службы',''),...types.map(([k,t])=>new Option(t,k)))
+   el('type').closest('label').hidden=!types.length
+   const book=directory(v.agency,v.type)
+   el('bookNote').textContent=book.note
+   for(const prefix of ['','alt']){
+    for(const [k,rows] of [['rank',book.titles],['post',book.posts]]){
+     const select=el(prefix+k+'Choice')
+     select.replaceChildren(new Option(prefix?'Без изменения':'Ручной ввод',''),...rows.map(([t,n],i)=>new Option(t+(typeof n==='number'?' - '+money(n):' · вручную'),String(i))))
+     select.closest('label').hidden=!rows.length
+    }
+   }
+  }
+  function applyFields(){
+   options()
+   for(const field of root.querySelectorAll('[data-inc]')){
+    const k=field.dataset.inc
+    if(!Object.hasOwn(v,k))continue
+    if(field.type==='checkbox')field.checked=v[k]
+    else field.value=v[k]
+   }
+   el('place').value=v.place
+   el('results').replaceChildren()
+  }
+  function placeNote(prefix,label){
+   if(label&&label.endsWith(' · Приморский край')&&!rateFor(label)){
+    el(prefix+'placeInfo').textContent='Уточните, входит ли территория в приграничную зону. Для указанных в п. 7 постановления № 1237 территорий применяется 1,3. В остальных случаях проверьте коэффициент по документам.'
+    return
+   }
+   el(prefix+'placeInfo').textContent=label?(rateFor(label)?'По справочнику № 1237 для этого места '+rateFor(label)+'. Сверьте с документами.':
+    'Для этого места нужны данные из листка. Укажите коэффициент вручную.'):(prefix?'Без переезда оставьте поле пустым.':'Если повышение не положено, укажите 1. Место проживания на пенсии не используется.')
+  }
+  function search(prefix){
+   const input=el(prefix+'place'),results=el(prefix+'results')
+   const term=input.value
+   territorySearch(input,results,(label,button)=>{
+    const value=rateFor(label)
+    button.append(label)
+    const note=document.createElement('small')
+    note.textContent=value?'Коэффициент '+value:'Коэффициент по документам'
+    button.append(note)
+    button.onclick=()=>{
+     if(input.value!==term)return
+     if(prefix){alt.place=label;alt.district=value}
+     else{v.place=label;v.district=value;v.autoPlace=false;el('autoPlace').checked=false}
+     input.value=label
+     el(prefix+'district').value=value
+     results.replaceChildren()
+     placeNote(prefix,label)
+     update(!prefix)
+    }
+   })
+  }
+  function placeInput(prefix){
+   const target=prefix?alt:v
+   const input=el(prefix+'place')
+   input.oninput=()=>{
+    if(!prefix){v.autoPlace=false;el('autoPlace').checked=false}
+    target.place=input.value
+    target.district=''
+    el(prefix+'district').value=''
+    placeNote(prefix,target.place)
+    update(!prefix)
+    search(prefix)
+   }
+  }
+  function resetCompare(){
+   for(const k of Object.keys(alt))delete alt[k]
+   for(const f of root.querySelectorAll('#inc-compare select,#inc-compare input'))f.value=''
+   el('altresults').replaceChildren()
+   placeNote('alt','')
+  }
+  function comparison(x){
+   const target=el('vs')
+   if(!x){target.textContent='Сначала заполните основной расчёт.';return}
+   if(!Object.values(alt).some(val=>val.trim())){target.textContent='';return}
+   try{
+    if(alt.place&&!alt.district)throw Error('Для нового места службы укажите районный коэффициент.')
+    const other={...v,paid:''}
+    for(const k of ['rank','post','north','district'])if(alt[k]?.trim())other[k]=alt[k]
+    const after=calculate(other,x.previous)
+    const change=(title,a,b)=>`<div class="incShift"><b>${title}</b><strong>${delta(b-a)}</strong>
+     <small>${format(a)} → ${format(b)}</small></div>`
+    let html=change('На руки',x.net,after.net)
+    html+=`<small>${x.manual?'НДФЛ из листка фиксирован. Для пересчёта выберите автоматический режим.':'База за предыдущие месяцы одинакова.'} Остальные ставки и удержания сохранены.</small>`
+    const k=alt.Pension?.trim()?readAmount(alt.Pension,'Пенсионный коэффициент',3)/100:null
+    if(k!==null&&k<1)throw Error('Укажите коэффициент для пенсии от 1 до 3.')
+    if((alt.place||alt.district)&&!alt.north&&x.items.north)html+='<p>Северная надбавка сохранена. Если на новом месте её не будет, укажите 0%.</p>'
+    let person
+    try{if(v.agency===$('agency').value&&v.type===$('payType').value)person=indexProfile(false)}catch{}
+    if(person&&$('socialBase').value.trim()){
+     const pension=(row,region)=>indexCents(pensionParts(row.items.post/100,row.items.rank/100,person.b,person.pct,person.c,region).total)
+     html+=change('Пенсия в месяц',pension(x,person.k),pension(after,k??person.k))
+     html+=`<small>${escW(person.label)} · пенсия ${person.pct}% · за выслугу ${person.b}%. По параметрам пенсионного профиля на сегодня. Учтены только изменения окладов и коэффициента по месту проживания.</small>`
+    }else html+='<p>Для сравнения пенсии заполните в профиле периоды службы и данные пенсионного расчёта для этого ведомства и вида службы.</p>'
+    target.innerHTML=html
+   }catch(error){target.textContent=error.message}
+  }
+  let result=null
+  function update(persist=false){
+   const src=sync(v)
+   if(persist){
+    show('saved',false)
+    if(v.month===thisMonth())store(key,{...readData(),draft:v})
+   }
+   show('book',!v.linked)
+   if(v.linked)el('bookNote').textContent='Из профиля. По должности '+(v.post?v.post+' ₽':'нет суммы')+', по званию '+(v.rank?v.rank+' ₽':'нет суммы')+'. Справочник на 01.10.2025. Для ввода сумм из листка отключите переключатель.'
+   if(el('service').value!==v.service)el('service').value=v.service
+   el('years').closest('label').hidden=v.autoService
+   el('service').closest('label').hidden=v.autoService
+   el('service').readOnly=!!v.years.trim()
+   const fromProfile=src.agency===v.agency&&src.type===v.type
+   const noBonus=v.autoService&&(!fromProfile||!src.service)
+   el('serviceInfo').textContent=v.autoService?(noBonus?'Нет подтверждённой выслуги. Пока учтено 0%. Отключите автоматический расчёт, чтобы ввести процент.':src.note):v.years.trim()?'Ставка по числу полных лет. Очистите поле лет, чтобы указать свой процент.':'Введите установленную надбавку из расчётного листка.'
+   el('premium').previousSibling.textContent='Премия за месяц, '+(v.unit==='rub'?'₽':'%')
+   el('baseNote').textContent=agencyText(v)+(v.service?' · за выслугу '+v.service+'%':'')
+   el('regionNote').textContent=(v.place?v.place.split(' · ')[0]+' · ':'')+(v.district?'×'+v.district:'Уточните коэффициент')+(v.north?' · '+v.north+'%':'')
+   placeNote('',v.place)
+   const manual=v.taxMode==='manual'
+   show('prev',v.taxMode==='actual'&&!v.month.endsWith('-01'))
+   show('autoTax',!manual)
+   el('tax').closest('label').hidden=!manual
+   el('deduction').closest('label').hidden=v.specialTax
+   el('taxHelp').textContent=manual?'Укажите удержанный НДФЛ за месяц.':
+    v.taxMode==='estimate'?'Для резидента РФ. Предполагаем такие же доходы и вычеты в каждом месяце с января. Для точности укажите фактическую базу.':
+    'НДФЛ за месяц равен разнице налога с начала года до и после выплаты.'
+   el('extraNote').textContent='Классность, условия службы и другие выплаты'
+   el('taxesNote').textContent=manual?'По расчётному листку':v.taxMode==='actual'?'По базе с января':'По оценке с января'
+   for(const k of ['post','rank','district','north'])el('alt'+k).placeholder='Сейчас '+(v[k]||'0')
+   result=null
+   try{
+    if(!v.autoService&&v.years.trim()&&!v.service)throw Error('Укажите число полных лет для надбавки от 0 до 99.')
+    if(payTypes[v.agency]&&!v.type)throw Error('Выберите вид службы в разделе «Ведомство и оклады».')
+    if(!v.post||!v.rank)throw Error('Укажите оба оклада. Если оклада по званию нет, введите 0.')
+    if(!v.district)throw Error('Укажите коэффициент в разделе «Место службы и Север». Без повышения укажите 1.')
+    const x=calculate(v)
+    el('hero').innerHTML=`<span>${icon('wallet',20)} На руки за месяц</span><strong id="inc-net">${format(x.net)}</strong>
+     <div><span>Начислено<b id="inc-gross">${format(x.gross)}</b></span><span>НДФЛ<b id="inc-taxValue">${format(x.tax)}</b></span></div>`
+    el('baseNote').textContent=agencyText(v)+' · '+format(x.salary)+' · за выслугу '+pct(x.rates.service)
+    const extra=x.gross-x.salary-x.items.service-x.items.north-x.items.district
+    if(extra)el('extraNote').textContent=format(extra)
+    el('taxesNote').textContent+=' · '+format(x.tax+x.withheld)
+    el('total').innerHTML='<small>Оценка на руки</small><strong>'+format(x.net)+'</strong>'+
+     (noBonus?'<small>Выслуга не подтверждена. Расчёт с надбавкой 0%.</small>':'')+
+     (v.taxMode==='estimate'?'<small>НДФЛ оценён при тех же начислениях с января.</small>':'')
+    el('lines').innerHTML=renderLines(breakdown(v,x))
+    el('diff').textContent=x.paid==null?'':x.paid===x.net?'Выплата совпадает с расчётом.':
+     (x.paid<x.net?'Получено меньше на ':'Получено больше на ')+format(Math.abs(x.net-x.paid))+'. Сверьте аванс, выплаты и удержания с листком.'
+    result=x
+   }catch(error){
+    el('hero').innerHTML='<span>'+icon('wallet',20)+' На руки за месяц</span><p>'+escW(error.message)+'</p>'
+    el('total').textContent=error.message
+    el('lines').textContent=el('diff').textContent=''
+   }
+   show('details',!!result)
+   el('save').disabled=!result
+   comparison(result)
+  }
+  function change(event){
+   const field=event.target,id=field.dataset.inc
+   if(!id)return
+   const prefix=id.startsWith('alt')?'alt':''
+   const k=id.slice(prefix.length),target=prefix?alt:v
+   const value=field.type==='checkbox'?field.checked:field.value
+   if(k==='month'){
+    if(value===thisMonth())Object.assign(v,current())
+    else Object.assign(v,monthly(v,value))
+    sync(v)
+    applyFields()
+   }else if(k==='agency'||k==='type'){
+    Object.assign(v,{[k]:value,post:'',rank:'',postChoice:'',rankChoice:'',service:'0',autoService:true,years:''})
+    if(k==='agency')v.type=''
+    resetCompare()
+    applyFields()
+   }else if(k==='postChoice'||k==='rankChoice'){
+    const key=k.replace('Choice','')
+    target[k]=value
+    const book=directory(v.agency,v.type)
+    const amount=(key==='rank'?book.titles:book.posts)[value]?.[1]
+    target[key]=el(prefix+key).value=typeof amount==='number'?String(amount):''
+   }else if(k==='linked'){
+    v.linked=value
+    sync(v)
+    resetCompare()
+    applyFields()
+   }else if(k==='autoPlace'){
+    v.autoPlace=value
+    sync(v)
+    el('place').value=v.place
+    el('district').value=v.district
+    el('results').replaceChildren()
+   }else{
+    target[k]=value
+    if(k==='autoService')v.years=el('years').value=''
+    if(k==='unit')v.premium=el('premium').value=''
+    if(k==='specialTax'&&value)v.deduction=el('deduction').value=''
+    if(k==='post'||k==='rank')target[k+'Choice']=el(prefix+k+'Choice').value=''
+    if(k==='district'&&!prefix)v.autoPlace=el('autoPlace').checked=false
+   }
+   if(prefix)comparison(result)
+   else update(true)
+  }
+  root.onchange=e=>{if(e.target.tagName==='SELECT'||e.target.type==='checkbox')change(e)}
+  root.oninput=e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')change(e)}
+  el('reset').onclick=()=>{resetCompare();comparison(result)}
+  el('save').onclick=()=>{
+   if(!result)return
+   const data=readData()
+   if(data.records.some(r=>r.input.month===v.month)&&!confirm('Заменить расчёт довольствия за '+monthName(v.month).toLowerCase()+'?'))return
+   const input={...v,linked:false,autoService:false,autoPlace:false,years:''}
+   const saved={input,gross:result.gross,net:result.net,lines:breakdown(v,result)}
+   const records=[saved,...data.records.filter(r=>r.input.month!==v.month)].sort((a,b)=>b.input.month.localeCompare(a.input.month))
+   if(store(key,{draft:v.month===thisMonth()?v:data.draft,records}))show('saved',true)
+  }
+  el('clear').onclick=()=>{
+   if(confirm('Сбросить черновик довольствия? Сохранённые месяцы останутся в истории.')&&store(key,{...readData(),draft:null}))go('earnings')
+  }
+  applyFields()
+  placeInput('')
+  placeInput('alt')
+  resetCompare()
+  update()
+ }
+ function history(){
+  const target=$('incomeHistory')
+  const {records}=readData()
+  target.hidden=!records.length
+  $('clearPensions').textContent=records.length?'Очистить историю пенсий и выслуги':'Очистить историю'
+  target.innerHTML=records.length?'<h2>Денежное довольствие</h2>':''
+  for(const entry of records){
+   const {input,lines,net}=entry
+   const row=document.createElement('details')
+   row.className='card incGroup'
+   row.innerHTML=`<summary>${monthName(input.month)}<small>${escW(agencyText(input))} · ${format(net)} на руки</small></summary>
+   ${renderLines(lines)}<button type="button" class="full secondary">Открыть расчёт</button>
+   <button type="button" class="full secondary">Удалить месяц</button>`
+   const [open,remove]=row.querySelectorAll('button')
+   open.onclick=()=>go('earnings',false,input)
+   remove.onclick=()=>{
+    if(!confirm('Удалить расчёт за '+monthName(input.month).toLowerCase()+'?'))return
+    const data=readData()
+    if(store(key,{...data,records:data.records.filter(r=>r.input.month!==input.month)}))history()
+   }
+   target.append(row)
+  }
+  if(records.length)target.insertAdjacentHTML('beforeend','<h2>Пенсии и выслуга</h2>')
+ }
+ return {calculate,valid,render,home,tabs,history,directory}
+})()

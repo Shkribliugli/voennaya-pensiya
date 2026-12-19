@@ -1,4 +1,5 @@
 const paths={
+wallet:'M20 8V6a2 2 0 0 0-2-2H5a3 3 0 0 0 0 6h16v10H5a3 3 0 0 1-3-3V7 M21 13h-5a2 2 0 1 0 0 4h5 M16 15h.1',
 bell:'M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 20a2 2 0 0 0 4 0M12 2v1',
 target:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 12h.1',
 install:"M12 3V15M7 10L12 15L17 10M4 15V20H20V15",
@@ -54,10 +55,10 @@ function bootUI(){
   el.insertAdjacentHTML('beforeend',icon('arrow',16))
  }
 }
-function go(id,initial=false){
+function go(id,initial=false,savedIncome){
  clearTimeout(goalTimer)
  $('savedNotice').hidden=true
- const tab=({pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
+ const tab=({earnings:'quick',pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id)
  document.querySelector('nav').style.setProperty('--tab',tabList.findIndex(([key])=>key===tab))
  document.querySelectorAll('nav button').forEach(b=>{
@@ -71,6 +72,7 @@ function go(id,initial=false){
  if(id==='history')showHistory()
  if(id==='timeline')renderTimeline()
  if(id==='quick')renderQuick()
+ if(id==='earnings')income.render(savedIncome)
  if(id==='home'||id==='forecast')renderDashboard()
  window.scrollTo(0,0)
 }
@@ -259,6 +261,7 @@ function overview(plan,pay,reminders){
  <div class="big ${row.amount!=null?'profile-value':''}">${value==null?displayDays(x.w):money(value)}</div>
  ${nextGain?`<button id="nextGain" onclick="forecastOn('${nextGain.day.toISOString().slice(0,10)}')">${icon('up',16)}+${money(nextGain.delta)} с ${profileDate(nextGain.day)}</button>`:''}
  <button onclick="go('quick')">${pay?'Как рассчитано':'Указать оклады'} ${icon('arrow',14)}</button></div>
+ ${income.home()}
  <div class="card summaryCard"><div class="spread"><b>Пенсионная выслуга</b>${x.pct?'<span class="badge">Пенсия '+x.pct+'%</span>':''}</div>
  <div class="tenure ${row.amount==null?'profile-value':''}">${displayDays(x.w)}</div>
  ${visitSummary(row)}
@@ -361,7 +364,7 @@ function renderQuick(){
  rows+=row('По званию','rank',amount('rank'))
  if(!$('tariff').hidden)rows+=row(hasGrades(val('agency'))?'Разряд':'Должность','tariff',opt('tariff'))
  rows+=row('По должности','post',amount('post'))+link('За выслугу','bonusyears',$('bonus').readOnly?'По периодам':val('bonus')+'%')
- $('quick').innerHTML='<h1>Расчёт пенсии</h1>'+(brief||'<p class="notice">Для оценки по периодам заполните данные в мастере. Для смешанного стажа откройте расширенный расчёт.</p>')+
+ $('quick').innerHTML=income.tabs('quick')+'<h1>Расчёт пенсии</h1>'+(brief||'<p class="notice">Для оценки по периодам заполните данные в мастере. Для смешанного стажа откройте расширенный расчёт.</p>')+
  '<button class="full" onclick="startWizard(false)">Пошаговый расчёт</button>'+
  group('Денежное довольствие',rows)+group('Условия расчёта',row('Коэффициент','region',val('region'))+link('Доля довольствия','coefpreset',val('coef')+'%')+link('Доплаты','veteran',extra))+
  '<button class="secondary full" onclick="go(\'pension\')">Расширенный расчёт пенсии</button><small>Изменения сохраняются в профиле. Для сравнения без сохранения откройте «Прогноз».</small>'

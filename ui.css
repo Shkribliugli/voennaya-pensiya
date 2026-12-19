@@ -333,3 +333,57 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
  .indexPair{grid-template-columns:1fr}
  .indexPair>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 }
+
+/* Довольствие */
+#incomeHome{width:100%;margin:12px 0;padding:16px 18px;display:flex;align-items:center;gap:14px;text-align:left;border-radius:22px;background:var(--panel,var(--surface));box-shadow:var(--depth);color:var(--ink);border:1px solid var(--border);backdrop-filter:var(--blur,none);-webkit-backdrop-filter:var(--blur,none)}
+#incomeHome>span:nth-child(2){flex:1;min-width:0;color:var(--muted);font-size:14px;font-weight:600;line-height:1.35}
+#incomeHome b{display:block;color:var(--ink);font-size:20px;letter-spacing:-.4px;margin-top:3px;overflow-wrap:anywhere;white-space:normal}
+#incomeHome small{display:block;margin-top:5px;font-weight:400;font-size:13px}
+#incomeHome .incomeWallet{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:var(--mint);color:var(--gain);flex-shrink:0}
+#incomeHome>svg{color:var(--accent);flex-shrink:0}
+.segments.incomeTabs{margin:0 0 18px}
+#earnings h1{margin:5px 0 12px}
+#earnings :is(input,select):not([type=checkbox]){max-width:100%;width:100%;min-width:0;margin:7px 0 0;font-size:16px;box-sizing:border-box}
+#earnings .incMonth{display:flex;align-items:center;gap:6px;color:var(--accent);margin-bottom:13px}
+#earnings .incMonth select{width:auto;max-width:90%;height:auto;min-height:44px;color:inherit;background:transparent;box-shadow:none;border:0;font-weight:650;margin:0;padding:0 5px}
+.incHero{position:relative;padding:20px;color:#fff;overflow:hidden;border-radius:24px;isolation:isolate;background:radial-gradient(ellipse at 115% -25%,#18afaf 0%,transparent 68%),linear-gradient(125deg,#0d377b,#075471 75%);box-shadow:var(--depth)}
+.incHero:before,.incHero:after{content:'';position:absolute;z-index:-1;right:-40px;top:-135px;width:220px;height:220px;border-radius:48px;transform:rotate(31deg);border:1px solid #fff3;background:#ffffff09}
+.incHero:after{right:-116px;top:-96px}
+.incHero>span{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:500}
+.incHero strong{display:block;font-size:clamp(25px,7vw,34px);line-height:1.2;letter-spacing:-.7px;margin:9px 0 17px}
+.incHero p{margin:12px 0 2px;color:inherit}
+.incHero>div{border-top:1px solid #ffffff47;padding-top:12px;display:flex;gap:15px;justify-content:space-between;font-size:14px;flex-wrap:wrap}
+.incHero>div b{display:block;margin-top:3px;font-size:16px}
+#earnings small,#incomeHistory small{display:block;line-height:1.45;margin:7px 0 0;font-size:14px}
+#earnings .incHelp{padding:3px 4px 5px}
+#earnings,#incomeHistory{overflow-wrap:anywhere;line-height:1.45}
+#earnings .incField{display:block;margin-top:16px;font-weight:600;line-height:1.4}
+#earnings label.checkrow{margin:16px 0 4px;gap:14px}
+#earnings .incGroup,#incomeHistory .incGroup{padding:0 16px}
+#earnings .incGroup[open],#incomeHistory .incGroup[open]{padding-bottom:18px}
+.incGroup summary{list-style:none;padding:17px 26px 17px 0;position:relative;font-size:16px;line-height:1.35}
+.incGroup summary::-webkit-details-marker{display:none}
+.incGroup summary:after{content:'';border:solid var(--accent);border-width:0 2px 2px 0;width:8px;height:8px;position:absolute;right:4px;top:calc(50% - 6px);transform:rotate(45deg)}
+.incGroup[open] summary:after{transform:rotate(225deg);top:calc(50% - 2px)}
+.incGroup[open] summary{border-bottom:1px solid var(--border)}
+#earnings .incGroup summary small,#incomeHistory .incGroup summary small{font-weight:400;color:var(--muted);margin:5px 0 0}
+#earnings .line,#incomeHistory .line{display:flex;flex-wrap:wrap;gap:3px 10px;padding-block:12px;font-size:15px}
+#earnings .line b,#incomeHistory .line b{margin-left:auto;max-width:100%;white-space:normal}
+#inc-total strong{display:block;color:var(--accent);font-size:25px;line-height:1.25}
+#inc-details{margin-top:16px}
+#inc-details summary,#earnings .incSources summary{font-weight:600;color:var(--accent);padding-block:8px}
+#inc-diff:not(:empty),#inc-saved,.incShift{background:var(--soft);border-radius:16px;padding:12px 14px;margin:14px 0 6px;font-size:15px}
+#inc-saved button{display:block;margin-top:8px}
+#inc-save,#inc-clear,#inc-reset,#incomeHistory button{margin-top:16px}
+#inc-save:disabled{opacity:.55}
+.incShift strong{display:block;color:var(--accent);font-size:23px}
+.incPlaces{max-height:250px;overflow:auto}
+.incPlaces button{margin:9px 0 0;text-align:left}
+.incSources a{display:block;margin:10px 0;color:var(--accent);padding:4px 0}
+@media(max-width:365px){
+ #incomeHome{gap:9px;padding:14px}
+ #incomeHome b{font-size:17px}
+ .incHero{padding:16px}
+ .incHero>div{gap:8px}
+ #earnings h1{font-size:23px}
+}
