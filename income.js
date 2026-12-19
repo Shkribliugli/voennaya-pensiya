@@ -533,7 +533,7 @@ const income=(()=>{
   const target=$('incomeHistory')
   const {records}=readData()
   target.hidden=!records.length
-  $('clearPensions').textContent=records.length?'Очистить историю пенсий и выслуги':'Очистить историю'
+  $('clearPensions').textContent=records.length?'Очистить историю пенсий, выслуги и увольнений':'Очистить историю'
   target.innerHTML=records.length?'<h2>Денежное довольствие</h2>':''
   for(const entry of records){
    const {input,lines,net}=entry
@@ -551,7 +551,7 @@ const income=(()=>{
    }
    target.append(row)
   }
-  if(records.length)target.insertAdjacentHTML('beforeend','<h2>Пенсии и выслуга</h2>')
+  if(records.length)target.insertAdjacentHTML('beforeend','<h2>Пенсии, выслуга и увольнения</h2>')
  }
  return {calculate,valid,render,home,tabs,history,directory}
 })()

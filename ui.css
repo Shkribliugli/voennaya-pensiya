@@ -387,3 +387,46 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
  .incHero>div{gap:8px}
  #earnings h1{font-size:23px}
 }
+
+/* План увольнения */
+#leave-forecast{background:var(--panel,var(--surface));box-shadow:var(--depth)}
+#leave-date{margin:15px 0}
+#dismissal{line-height:1.45;overflow-wrap:anywhere}
+#dismissal .sepBack{min-height:44px;padding:10px 15px;margin:0}
+#dismissal h1{margin:14px 0 16px}
+#dismissal h2{margin:0 0 10px}
+#dismissal small{display:block;color:var(--muted);font-size:14px;line-height:1.48;margin:8px 0 0}
+#dismissal .sepField,#dismissal label[for]{display:block;margin:16px 0 0;font-weight:600;line-height:1.36}
+#dismissal .sepWhen label{margin:0}
+#dismissal :is(input,select):not([type=checkbox]){width:100%;min-width:0;max-width:100%;box-sizing:border-box;font-size:16px;margin:7px 0 0}
+#dismissal .dateField{display:flex;min-width:0}
+#dismissal .dateField input[type=date]{-webkit-appearance:none;appearance:none;flex:1 1 0;width:0;min-height:48px;text-align:center}
+#dismissal input[type=date]::-webkit-date-and-time-value{text-align:center}
+#dismissal .sepChips{display:flex;flex-wrap:wrap;margin:11px 0;gap:8px}
+#dismissal .sepChips button{font-size:14px;padding:8px 12px;min-height:44px;margin:0;flex:1 1 auto}
+#dismissal .line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;padding-block:11px;font-size:15px}
+#dismissal .line b{margin-left:auto;text-align:right;white-space:normal;max-width:100%}
+#dismissal .checkrow{margin:16px 0 6px;gap:14px;line-height:1.42}
+#dismissal summary{font-weight:650;font-size:16px;line-height:1.45;cursor:pointer}
+#dismissal summary small{font-weight:400;margin-left:17px}
+#dismissal .sepHero{background:radial-gradient(ellipse at 108% -20%,#177da3,transparent 73%),linear-gradient(123deg,#153863,#174995 80%);box-shadow:var(--depth);position:relative;isolation:isolate;border-radius:22px;overflow:hidden;padding:20px;color:#fff}
+.sepHero:before,.sepHero:after{position:absolute;content:'';border-radius:100%;width:195px;height:195px;background:#a0f4ff09;top:-108px;right:-40px;border:1px solid #d5faff36;z-index:-1}
+.sepHero:after{top:-125px;right:-68px}
+.sepHero>span{display:flex;align-items:center;gap:10px;font-size:15px}
+.sepHero>strong{display:block;font-size:clamp(24px,7vw,34px);line-height:1.24;margin-top:8px;letter-spacing:-.7px}
+#dismissal .sepHero p{font-size:15px;margin:9px 0 0;color:inherit}
+#dismissal .sepHero .line{margin:14px 0 0;padding:13px 0 0;color:inherit;border:0;border-top:1px solid #ffffff50}
+#dismissal .sepHero .line :is(span,b){color:#fff}
+#dismissal #sep-salary{border-top:1px solid var(--border);padding-top:16px;margin:16px 0 0}
+#sep-saved,#sep-rankResult:not(:empty),.sepPair{padding:14px;color:var(--ink);background:var(--soft);border-radius:16px;margin:14px 0}
+#sep-saved button{display:block;margin:9px 0 0}
+#dismissal #sep-save{margin:4px 0 10px}
+#dismissal #sep-save:disabled,#leave-date:disabled{opacity:.55}
+#sep-links a{display:block;color:var(--accent);margin-top:10px;padding:6px 0}
+#dismissal :is(#sep-changed,#sep-error,#sep-dayReset){color:var(--accent)}
+#dismissal #sep-error:not(:empty){margin:12px 0}
+@media(max-width:365px){
+ #dismissal .sepWhen,#dismissal .sepHero,#dismissal .sepCard{padding:14px}
+ #dismissal .sepChips{gap:6px}
+ #dismissal .sepChips button{padding:8px}
+}

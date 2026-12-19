@@ -55,10 +55,10 @@ function bootUI(){
   el.insertAdjacentHTML('beforeend',icon('arrow',16))
  }
 }
-function go(id,initial=false,savedIncome){
+function go(id,initial=false,context){
  clearTimeout(goalTimer)
  $('savedNotice').hidden=true
- const tab=({earnings:'quick',pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
+ const tab=({dismissal:'forecast',earnings:'quick',pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id)
  document.querySelector('nav').style.setProperty('--tab',tabList.findIndex(([key])=>key===tab))
  document.querySelectorAll('nav button').forEach(b=>{
@@ -72,7 +72,8 @@ function go(id,initial=false,savedIncome){
  if(id==='history')showHistory()
  if(id==='timeline')renderTimeline()
  if(id==='quick')renderQuick()
- if(id==='earnings')income.render(savedIncome)
+ if(id==='earnings')income.render(context)
+ if(id==='dismissal')dismissal.render(context)
  if(id==='home'||id==='forecast')renderDashboard()
  window.scrollTo(0,0)
 }
