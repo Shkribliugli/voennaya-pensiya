@@ -430,3 +430,49 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
  #dismissal .sepChips{gap:6px}
  #dismissal .sepChips button{padding:8px}
 }
+/* Жильё */
+.segments.incomeTabs button{flex:1 1 0;min-width:0;min-height:44px}
+.segments.incomeTabs button:nth-child(2){flex-grow:1.55}
+#housing{line-height:1.45;overflow-wrap:anywhere}
+#housing h1{margin:0 0 12px}
+#housing h2{margin:0 0 10px}
+#housing small{display:block;color:var(--muted);font-size:14px;line-height:1.45;margin:8px 0 0}
+#housing .hsHelp{margin:12px 4px 16px}
+#housing .hsCard{padding:18px}
+#housing .hsField{display:block;font-weight:600;line-height:1.4;margin:16px 0 0}
+#housing .checkrow{margin:16px 0 4px;gap:14px;line-height:1.4}
+#housing :is(select,input):not([type=checkbox]){font-size:16px;width:100%;min-width:0;max-width:100%;min-height:48px;box-sizing:border-box;margin:7px 0 0}
+#housing #hs-mode{margin:0 0 12px;font-weight:600}
+#housing .hsDate{display:flex;min-width:0}
+#housing .hsDate input[type=date]{-webkit-appearance:none;appearance:none;flex:1 1 0;width:0;text-align:center}
+#housing .hsDate input::-webkit-date-and-time-value{text-align:center}
+.hsHero{isolation:isolate;position:relative;overflow:hidden;padding:18px 20px;box-shadow:var(--depth);border-radius:24px;color:#fff;background:radial-gradient(ellipse at 115% 15%,#178ab0,transparent 71%),linear-gradient(112deg,#123574,#194d9d)}
+.hsCity{height:100%;max-width:64%;position:absolute;bottom:0;right:-6px;opacity:.5;z-index:-1;mask-image:linear-gradient(to right,transparent 0%,#000 98%)}
+.hsHero>span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+#hs-result{font-size:15px;line-height:1.45;margin-top:12px;min-height:48px;text-shadow:0 1px 5px #0e317e}
+#hs-result strong{display:block;letter-spacing:-.6px;font-size:clamp(23px,6.6vw,34px);line-height:1.16;margin-bottom:9px}
+#hs-result span{font-size:14px}
+#housing .incGroup{padding:0 16px}
+#housing .incGroup[open]{padding-bottom:18px}
+#housing .incGroup summary small{font-weight:400;margin:4px 0 0}
+#housing .incGroup summary small:empty{display:none}
+#housing .incGroup a{display:block;padding:9px 0;color:var(--accent)}
+#housing .hsStep,#housing .hsStep>div{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#housing .hsStep label{margin:0;font-size:16px;line-height:1.28}
+#housing .hsStep button{width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;font-size:24px;line-height:1;margin:0;color:var(--accent)}
+#housing .hsStep #hs-family{min-width:42px;width:42px;padding:2px;text-align:center;min-height:44px;font-size:19px;font-weight:700;margin:0}
+#housing :disabled{opacity:.55}
+#housing .line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;padding-block:11px;font-size:15px}
+#housing .line b{white-space:normal;text-align:right;max-width:100%;margin-left:auto}
+#hs-service,#hs-budget:not(:empty),#hs-milestone:not(:empty),#hs-monthly:not(:empty){border-top:1px solid var(--border);margin-top:16px}
+#hs-growth .line:last-of-type b,#hs-monthly b{color:var(--gain)}
+#hs-error:not(:empty),#hs-saved{margin:10px 0 16px;padding:14px;border-radius:16px;background:var(--soft);color:var(--ink)}
+#hs-saved button{display:block;margin:10px 0 0;min-height:44px}
+#housing #hs-save{margin:0 0 14px}
+@media(max-width:365px){
+ .segments.incomeTabs button{font-size:13px}
+ #housing .hsCard,.hsHero{padding:14px}
+ #housing .hsStep label{font-size:15px}
+ #housing .hsStep>div{gap:4px}
+ #housing #hs-mode{padding-inline-start:10px}
+}

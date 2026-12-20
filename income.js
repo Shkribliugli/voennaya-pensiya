@@ -206,7 +206,7 @@ const income=(()=>{
  }
  function tabs(active){
   return '<div class="segments incomeTabs" role="group" aria-label="Вид расчёта">'+
-   [['quick','Пенсия'],['earnings','Довольствие']].map(([id,title])=>
+   [['quick','Пенсия'],['earnings','Довольствие'],['housing','Жильё']].map(([id,title])=>
     `<button type="button" aria-pressed="${id===active}" onclick="go('${id}')">${title}</button>`).join('')+'</div>'
  }
  function home(){
@@ -533,7 +533,7 @@ const income=(()=>{
   const target=$('incomeHistory')
   const {records}=readData()
   target.hidden=!records.length
-  $('clearPensions').textContent=records.length?'Очистить историю пенсий, выслуги и увольнений':'Очистить историю'
+  $('clearPensions').textContent=records.length?'Очистить расчёты кроме довольствия':'Очистить историю'
   target.innerHTML=records.length?'<h2>Денежное довольствие</h2>':''
   for(const entry of records){
    const {input,lines,net}=entry
