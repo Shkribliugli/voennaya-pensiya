@@ -476,3 +476,73 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
  #housing .hsStep>div{gap:4px}
  #housing #hs-mode{padding-inline-start:10px}
 }
+/* Сверка выплат и вторая пенсия */
+#pay-home{display:flex;width:100%;align-items:center;text-align:left;gap:12px;padding:15px 16px;margin:12px 0 16px;background:var(--panel,var(--surface));box-shadow:var(--depth);color:var(--ink);border-radius:22px;line-height:1.35}
+#pay-home .payIcon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:15px;background:var(--soft);color:var(--accent)}
+#pay-home>span:nth-child(2){min-width:0;flex:1}
+#pay-home>svg{color:var(--accent);flex:none}
+#pay-home b{display:block;font-size:17px;overflow-wrap:anywhere}
+#pay-home small{display:block;color:var(--muted);font-size:14px;font-weight:450;margin-top:3px}
+#payDock.hasPayments #pay-home b{font-size:21px;letter-spacing:-.4px;margin-top:4px}
+#payDock.hasPayments .payIcon{background:var(--mint);color:var(--gain)}
+#pay-quick{margin:14px 0}
+#payments,#payHistory{line-height:1.45;overflow-wrap:anywhere}
+#payments h1,#payments h2{margin:0}
+#payments h1{font-size:24px}
+#payments :is(.payTitle,.payMonth,.payYear,.payTransfer,.insPair),.payHero>div{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#payments :is(.payTitle,.payMonth,.payTransfer) button{width:44px;height:44px;min-width:44px;padding:0;display:grid;place-items:center;margin:0;border-radius:50%;color:var(--accent)}
+#payments .segments{margin:14px 0}
+#payments .segments button{min-height:44px;line-height:1.2}
+#payments .segments button:last-child{flex-grow:1.45}
+#payments .payMonth{margin-bottom:14px}
+#payments .payMonth select,#payments .payYear select{font-size:16px;min-width:0;max-width:100%;width:auto;margin:0;min-height:44px;padding:6px 9px;font-weight:650}
+#pay-month{flex:1}
+#pay-prev svg{transform:rotate(180deg)}
+#payments button:disabled{opacity:.55}
+#payments small,#payHistory small{display:block;font-size:14px;color:var(--muted);line-height:1.46;margin-top:7px;font-weight:400}
+#payments p{margin:10px 0 0}
+#payments .payHero{isolation:isolate;position:relative;overflow:hidden;border-radius:24px;padding:18px 20px;box-shadow:var(--depth);background:radial-gradient(ellipse at 115% -25%,#19aaa6,transparent 71%),linear-gradient(115deg,#113474,#1758a4);color:#fff}
+.payHero:before,.payHero:after{content:'';position:absolute;z-index:-1;right:-110px;top:-166px;width:290px;height:290px;background:#d7fbff0a;border:1px solid #fff3;border-radius:38%;transform:rotate(45deg)}
+.payHero:after{right:-125px;top:-192px}
+.payHero>span{display:flex;align-items:center;gap:9px;font-size:15px}
+.payHero>strong{display:block;letter-spacing:-.6px;line-height:1.25;font-size:clamp(23px,7vw,34px);margin:7px 0 14px}
+.payHero>div{border-top:1px solid #ffffff50;padding-top:12px;flex-wrap:wrap;font-size:15px}
+#payments .payHero p{font-size:15px;color:inherit}
+#payments .payBlock{padding:18px}
+#payments .payField{display:block;flex:1;min-width:0;margin:16px 0 0;line-height:1.38;font-weight:600}
+#payments .payBlock>.payField:first-child{margin:0}
+#payments :is(.payField input,.payField select,.insDate input){display:block;font-size:16px;width:100%;min-width:0;max-width:100%;min-height:48px;box-sizing:border-box;margin:7px 0 0}
+#payments .payTransfer{align-items:flex-end}
+#payments .payTransfer button{margin-bottom:2px}
+#payments .payAdjust{border-top:1px solid var(--border);padding-top:14px;margin:16px 0 0}
+#payments .payAdjust summary{cursor:pointer;line-height:1.35;font-weight:650}
+#payments .payAdjust small:empty{display:none}
+#payments :is(#pay-add,#pay-match){margin:12px 0 0;color:var(--accent)}
+#payments :is(#pay-save,#pay-delete){margin:0 0 12px}
+#payments .line{display:flex;align-items:baseline;gap:4px 10px;justify-content:space-between;flex-wrap:wrap;padding-block:11px;font-size:15px}
+#payments .line b{white-space:normal;text-align:right;max-width:100%;margin-left:auto}
+#payments .incGroup{padding:0 16px}
+#payments .incGroup[open]{padding-bottom:18px}
+#payments .incGroup a{display:block;padding:10px 0;color:var(--accent)}
+#pay-error:not(:empty),#pay-saved,.insEstimate{border-radius:16px;background:var(--soft);padding:14px;margin:10px 0 14px;color:var(--ink)}
+#pay-saved button{display:block;margin-top:8px;min-height:44px}
+#payments .paySummary,#payHistory .paySummary{padding:6px 16px 14px}
+#payHistory .paySummary button.full{margin:10px 0 0}
+:is(#payments,#payHistory) .payRow{display:flex;gap:9px;justify-content:space-between;align-items:center;text-align:left;border-radius:0;background:none;color:var(--ink);width:100%;box-shadow:none;padding:14px 0;margin:0;font-size:15px;line-height:1.38}
+.payRow+.payRow{border-top:1px solid var(--border)}
+.payRow>span{flex:1;min-width:0}
+.payRow>span:nth-child(2){text-align:right}
+.payRow>svg{color:var(--accent);flex:none}
+:is(#payments,#payHistory) .payRow small{font-size:13px;margin:4px 0}
+#payments .insDate{display:flex;min-width:0}
+#payments .insDate input[type=date]{-webkit-appearance:none;appearance:none;flex:1 1 0;width:0;text-align:center}
+#payments .insDate input::-webkit-date-and-time-value{text-align:center}
+.insEstimate strong{display:block;color:var(--accent);font-size:24px;margin-top:5px}
+@media(max-width:365px){
+ #payments :is(.payTitle,.payMonth,.payTransfer),:is(#payments,#payHistory) .payRow{gap:4px}
+ #payments .payMonth select{font-size:16px;padding:6px 3px}
+ #payments .payHero,#payments .payBlock,#pay-home{padding:14px}
+ #payments .segments button{font-size:13px}
+ #payments h1{font-size:21px}
+ #pay-home b{font-size:16px}
+}

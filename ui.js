@@ -58,7 +58,8 @@ function bootUI(){
 function go(id,initial=false,context){
  clearTimeout(goalTimer)
  $('savedNotice').hidden=true
- const tab=({housing:'quick',dismissal:'forecast',earnings:'quick',pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
+ if(id!=='payments')$('payments').replaceChildren()
+ const tab=({payments:'home',housing:'quick',dismissal:'forecast',earnings:'quick',pension:'quick',service:'timeline',wizard:only?'timeline':'quick',laws:'settings',history:'settings'})[id]||id
  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id)
  document.querySelector('nav').style.setProperty('--tab',tabList.findIndex(([key])=>key===tab))
  document.querySelectorAll('nav button').forEach(b=>{
@@ -66,13 +67,14 @@ function go(id,initial=false,context){
   if(b.dataset.page===tab)b.setAttribute('aria-current','page')
   else b.removeAttribute('aria-current')
  })
- if(id!=='wizard')window.vpUsage?.hit(id==='history'?'history':tab,initial)
+ if(id!=='wizard'&&id!=='payments')window.vpUsage?.hit(id==='history'?'history':tab,initial)
  if(id==='settings')$('settingsExtra').hidden=false
  if(id==='pension')updatePreview()
  if(id==='history')showHistory()
  if(id==='timeline')renderTimeline()
  if(id==='quick')renderQuick()
  if(id==='earnings')income.render(context)
+ if(id==='payments')payouts.render(context)
  if(id==='housing')housing.render()
  if(id==='dismissal')dismissal.render(context)
  if(id==='home'||id==='forecast')renderDashboard()
@@ -368,7 +370,7 @@ function renderQuick(){
  rows+=row('По должности','post',amount('post'))+link('За выслугу','bonusyears',$('bonus').readOnly?'По периодам':val('bonus')+'%')
  $('quick').innerHTML=income.tabs('quick')+'<h1>Расчёт пенсии</h1>'+(brief||'<p class="notice">Для оценки по периодам заполните данные в мастере. Для смешанного стажа откройте расширенный расчёт.</p>')+
  '<button class="full" onclick="startWizard(false)">Пошаговый расчёт</button>'+
- group('Денежное довольствие',rows)+group('Условия расчёта',row('Коэффициент','region',val('region'))+link('Доля довольствия','coefpreset',val('coef')+'%')+link('Доплаты','veteran',extra))+
+ payouts.shortcut()+group('Денежное довольствие',rows)+group('Условия расчёта',row('Коэффициент','region',val('region'))+link('Доля довольствия','coefpreset',val('coef')+'%')+link('Доплаты','veteran',extra))+
  '<button class="secondary full" onclick="go(\'pension\')">Расширенный расчёт пенсии</button><small>Изменения сохраняются в профиле. Для сравнения без сохранения откройте «Прогноз».</small>'
 }
 function drawGraph(years,rows){
