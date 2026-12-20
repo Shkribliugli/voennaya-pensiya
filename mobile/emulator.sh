@@ -4,10 +4,20 @@ set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 mkdir -p check
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-sudo chmod 666 /dev/kvm
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+sudo setfacl -m "u:$(id -un):rw" /dev/kvm || sudo chown "$(id -un)" /dev/kvm
 image='system-images;android-35;google_apis;x86_64'
 sdkmanager --install 'emulator' 'platform-tools' "$image" >check/sdk.log
 echo no | avdmanager create avd --name pension --package "$image" --device pixel_5 --force
+if ! emulator -list-avds | grep -Fx pension; then
+  # Different SDK tool versions use .config/.android or .android for descriptors.
+  descriptor=$(find "$HOME" -type f -name pension.ini -print -quit)
+  test -n "$descriptor"
+  cp "$descriptor" "$ANDROID_AVD_HOME/pension.ini"
+  emulator -list-avds | grep -Fx pension
+fi
 emulator @pension -no-window -no-snapshot -no-boot-anim -noaudio -gpu swiftshader_indirect -camera-back none -camera-front none -cores 2 >check/avd.log 2>&1 &
 emu=$!
 function finish_emulator_check() {
@@ -16,7 +26,12 @@ function finish_emulator_check() {
   timeout 8 adb emu kill || true
 }
 trap finish_emulator_check EXIT
-timeout 160 adb wait-for-device
+for attempt in {1..80}; do
+  kill -0 "$emu" || { tail -30 check/avd.log; exit 1; }
+  if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device'; then break; fi
+  sleep 2
+done
+timeout 15 adb wait-for-device
 for attempt in {1..120}; do
   kill -0 "$emu" || { tail -30 check/avd.log; exit 1; }
   if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]]; then break; fi

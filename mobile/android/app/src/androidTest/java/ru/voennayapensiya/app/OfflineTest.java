@@ -35,6 +35,10 @@ public class OfflineTest {
             waitFor("window.vpAndroid && document.querySelector('#pay-home') && document.querySelector('header b').textContent.includes('Тест')");
             assertEquals("true", js("isSecureContext && Capacitor.isNativePlatform() && !document.getElementById('installOffer')"));
             assertEquals("true", js("Capacitor.isPluginAvailable('PensionDocuments') && Capacitor.isPluginAvailable('LocalNotifications')"));
+            js("document.querySelector('#androidTransfer .installAction').click()");
+            waitFor("document.querySelector('#androidImportDialog[open] .full')?.textContent.includes('Выбрать файл')");
+            assertEquals("true", js("new Set([...document.querySelectorAll('dialog[id]')].map(e=>e.id)).size===document.querySelectorAll('dialog[id]').length"));
+            js("$('androidImportDialog').close()");
             js("const target=document.createElement('div');target.id='geo';document.body.append(target);territorySearch({value:'Уссурийск'},target)");
             waitFor("document.querySelector('#geo button')?.textContent.includes('Уссурийск')");
             js("go('pension');$('eligible').checked=true;" +
@@ -55,6 +59,8 @@ public class OfflineTest {
             waitFor("document.querySelector('[data-alert-hint]')?.textContent.includes('· 1')");
             js("vpAndroid.reminders([])");
             waitFor("document.querySelector('[data-alert-hint]')?.textContent.includes('будущую дату')");
+            js("Capacitor.Plugins.LocalNotifications.getPending().then(r=>window.remaining=r.notifications.length)");
+            waitFor("window.remaining===0");
             js("go('settings')");
             waitFor("!$('androidCheck').disabled && !document.querySelector('#usagePanel')");
         }

@@ -40,6 +40,7 @@ function reminders(next){
 }
 function controls(){
  const block=document.createElement('div')
+ block.className='deviceAlerts'
  block.innerHTML='<label class="checkrow"><input type="checkbox" role="switch" data-alert-toggle>Уведомления Android</label>'+
   '<small>Для всех дат этого профиля с отметкой «Показать на главной». В уведомлениях нет сумм и данных о службе.</small>'+
   '<p class="muted" role="status" data-alert-hint></p>'
@@ -96,15 +97,40 @@ function back(){
  go(({history:'settings',laws:'settings',pension:'quick',housing:'quick',earnings:'quick',dismissal:'forecast',service:'timeline'})[current]||'home')
 }
 
+function transfer(){
+ const modal=document.createElement('dialog')
+ modal.id='androidImportDialog'
+ modal.setAttribute('aria-labelledby','androidImportTitle')
+ modal.innerHTML='<div class="spread"><h2 id="androidImportTitle">Перенос профиля</h2><button class="secondary" aria-label="Закрыть">'+icon('close',18)+'</button></div>'+
+  '<p>1. Откройте веб-версию в том браузере, где считали пенсию. В разделе «Ещё» выберите «История» и скачайте копию с паролем.</p>'+
+  '<p>2. Сохраните файл на этом телефоне. Выберите его ниже и введите пароль от копии.</p>'+
+  '<small>После подтверждения данные профиля «'+slotName+'» будут заменены. Если хотите их сохранить, сначала сделайте резервную копию.</small>'+
+  '<button class="full">Выбрать файл</button>'
+ modal.querySelector('.secondary').onclick=()=>modal.close()
+ modal.querySelector('.full').onclick=()=>{modal.close();$('backupFile').click()}
+ modal.onclose=()=>modal.remove()
+ document.body.append(modal)
+ modal.showModal()
+}
+function offerTransfer(){
+ if($('intro').hidden||load('vp_history',[]).length||load('vp_payments',[]).length||load('vp_android_dismiss',false))return
+ $('intro').insertAdjacentHTML('afterend','<div id="androidTransfer" class="installBar"><button class="installAction">'+icon('install',19)+'Перенести профиль из браузера</button>'+
+  '<button id="dismissTransfer" aria-label="Скрыть предложение переноса">'+icon('close',17)+'</button></div>')
+ $('androidTransfer').querySelector('.installAction').onclick=transfer
+ $('dismissTransfer').onclick=()=>{store('vp_android_dismiss',true);$('androidTransfer').remove()}
+}
+
 window.vpAndroid={save,reminders,reminderControls}
 window.addEventListener('DOMContentLoaded',async()=>{
  const settings=$('androidSettings')
- settings.innerHTML='<h2>Android</h2><button class="secondary full" id="androidRestore">Перенести профиль из браузера</button>'+
-  '<small>В браузере откройте «Историю», скачайте копию с паролем и выберите этот файл на телефоне. Перед восстановлением сохраните текущий профиль.</small>'+
-  '<button class="secondary full" id="androidCheck">Проверить обновления</button>'+
-  '<small id="androidVersion" role="status">При проверке телефон обращается к GitHub без передачи данных профиля.</small>'
+ settings.innerHTML='<h2>Android <small>'+version+'</small></h2>'+
+  '<div class="deviceGroup"><button class="secondary full" id="androidRestore">Перенести профиль</button>'+
+  '<small>Понадобится файл резервной копии из веб-версии или с другого телефона.</small></div>'+
+  '<div class="deviceGroup"><button class="secondary full" id="androidCheck">Проверить обновления</button>'+
+  '<small id="androidVersion" role="status">При проверке телефон обращается к GitHub без передачи данных профиля.</small></div>'
  settings.querySelector('h2').after(controls())
- $('androidRestore').onclick=()=>$('backupFile').click()
+ offerTransfer()
+ $('androidRestore').onclick=transfer
  $('androidCheck').onclick=checkUpdates
  const bars=()=>SystemBars.setStyle({style:document.documentElement.dataset.theme==='dark'?SystemBarsStyle.Dark:SystemBarsStyle.Light})
  new MutationObserver(bars).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
@@ -121,7 +147,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
  })
  const info=await App.getInfo()
  if(info.id.endsWith('.pilot')){
-  settings.insertAdjacentHTML('afterbegin','<p class="muted">Тестовая сборка '+version+'. Сохраните резервную копию перед установкой другой сборки.</p>')
+  settings.querySelector('h2 small').textContent=version+' · Тест'
+  $('androidVersion').textContent='Тестовая сборка. Перед установкой другой версии сохраните копию профиля. Проверка выполняется через GitHub.'
   document.querySelector('header b').textContent='Военная пенсия · Тест'
  }
 })

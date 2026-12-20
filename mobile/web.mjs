@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {mkdir,readFile,writeFile,copyFile,rm} from 'node:fs/promises'
+import {appendFile,mkdir,readFile,writeFile,copyFile,rm} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
@@ -12,6 +12,7 @@ const scripts=['ui','calendar','indexation','income','dismissal','housing-rates'
 await rm(folder,{recursive:true,force:true})
 await mkdir(folder)
 for(const name of [...scripts.map(s=>s+'.js'),'ui.css'])await copyFile('../'+name,folder+'/'+name)
+await appendFile(folder+'/ui.css','\n'+await readFile('src/android.css','utf8'))
 for(const size of [192,512])await copyFile('src/logo.png',folder+'/icon-'+size+'.png')
 let html=await readFile('../index.html','utf8')
 function replace(pattern,content){

@@ -1,0 +1,18 @@
+#androidSettings > h2{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+#androidSettings > h2 small{font-weight:500;line-height:1.25;font-size:13px;border-radius:20px;padding:4px 10px;background:var(--soft);color:var(--accent)}
+#androidSettings .deviceGroup{padding:16px 0;border-top:1px solid var(--border)}
+#androidSettings .deviceGroup:last-child{padding-bottom:0}
+.deviceGroup small,.deviceAlerts small,.deviceAlerts p,#androidImportDialog small{display:block;color:var(--muted);font-size:14px;line-height:1.5;margin:8px 0 0}
+#androidSettings .deviceGroup button{margin:0;min-height:48px}
+.deviceAlerts{margin:16px 0}
+.deviceAlerts label.checkrow{margin:0;justify-content:space-between;align-items:center;gap:10px}
+.deviceAlerts input{order:2;flex-shrink:0}
+#androidTransfer .installAction{font-weight:600;line-height:1.4;padding:8px}
+#androidTransfer #dismissTransfer{min-width:44px}
+#androidImportDialog p{line-height:1.45}
+#androidImportDialog button.full{margin:18px 0 0}
+#androidImportDialog h2{margin:0}
+#androidImportDialog .spread button{flex:none;padding:0;width:44px;height:44px;display:grid;place-items:center}
+#intro[hidden]+#androidTransfer{display:none}
+#androidImportDialog{width:min(94vw,440px);max-height:90vh;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:24px;padding:20px;background:var(--surface);color:var(--ink);box-shadow:var(--depth)}
+#androidImportDialog::backdrop{background:#07122699}
