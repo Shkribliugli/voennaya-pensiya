@@ -1,0 +1,25 @@
+{
+  "appId": "ru.voennayapensiya.app",
+  "appName": "Военная пенсия",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "loggingBehavior": "none"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 700,
+      "backgroundColor": "#142b52",
+      "showSpinner": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_reminder",
+      "iconColor": "#1753B4"
+    },
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

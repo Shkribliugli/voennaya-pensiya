@@ -67,6 +67,7 @@ function reminderSchedule(plan){
   event.days=Math.round((event.day-start.day)/DAY)
   event.due=event.lead!==null&&event.days<=event.lead
  }
+ window.vpAndroid?.reminders(events)
  return events
 }
 
@@ -209,6 +210,11 @@ function openReminders(){
   labels()
   try{
    const file=calendarFile(event,alarmTime(event,lead)>now?lead:0,now)
+   if(window.vpAndroid){
+    primary.disabled=true
+    if(await window.vpAndroid.save(file))status.textContent='Файл сохранён. Откройте его в приложении календаря и подтвердите добавление.'
+    return
+   }
    if(share&&navigator.share&&navigator.canShare?.({files:[file]})){
     primary.disabled=true
     await navigator.share({files:[file]})
@@ -228,5 +234,6 @@ function openReminders(){
  primary.onclick=()=>exportEvent(true)
  fallback.onclick=()=>exportEvent(false)
  show()
+ window.vpAndroid?.reminderControls(dialog)
  dialog.showModal()
 }

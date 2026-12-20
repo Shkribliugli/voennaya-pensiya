@@ -1,0 +1,68 @@
+name: Android
+on:
+  push:
+    branches: [main, 'release/6.*']
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android.yml'
+      - '*.js'
+      - '*.css'
+      - 'index.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Подготовить ресурсы без сети для приложения
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run sync
+          npm test
+      - name: Собрать отдельную тестовую версию и тесты
+        working-directory: mobile/android
+        run: |
+          echo '7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
+          ./gradlew --no-daemon --console=plain :app:assemblePilot :app:assemblePilotAndroidTest
+          mkdir -p dist
+          cp app/build/outputs/apk/pilot/app-pilot.apk dist/voennaya-pensiya-test.apk
+          cd dist
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose --print-certs voennaya-pensiya-test.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging voennaya-pensiya-test.apk > manifest.txt
+          grep -E '^package:|^uses-permission|^targetSdkVersion' manifest.txt
+          grep -q "name='ru.voennayapensiya.app.pilot'" manifest.txt
+          ! grep -Eq 'android.permission.(SCHEDULE_EXACT_ALARM|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)|application-debuggable' manifest.txt
+          sha256sum voennaya-pensiya-test.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-test-apk
+          path: mobile/android/dist/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Проверить первый запуск без интернета на Android 15
+        run: bash emulator.sh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: android-check
+          path: mobile/check/
+          retention-days: 7
+          if-no-files-found: ignore

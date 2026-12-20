@@ -41,7 +41,7 @@ function setGlass(value){
  try{localStorage.setItem('vp_glass',mode)}catch{}
 }
 function bootUI(){
- setupInstall()
+ if(!window.vpAndroid)setupInstall()
  let mode
  try{mode=localStorage.getItem('vp_glass')}catch{}
  setGlass(mode)
