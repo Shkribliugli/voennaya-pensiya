@@ -38,10 +38,19 @@ for attempt in {1..120}; do
   sleep 2
 done
 adb shell input keyevent 82
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell settings put system screen_off_timeout 600000
+adb shell wm size 720x1560
+adb shell wm density 300
+# Allow the launcher and document providers to finish first boot.
+sleep 12
 adb shell svc wifi disable
 adb shell svc data disable
 adb install -r android/dist/voennaya-pensiya-test.apk
 adb install -r -t android/app/build/outputs/apk/androidTest/pilot/*-androidTest.apk
 adb shell pm grant ru.voennayapensiya.app.pilot android.permission.POST_NOTIFICATIONS
 timeout 240 adb shell am instrument -w -r ru.voennayapensiya.app.pilot.test/androidx.test.runner.AndroidJUnitRunner | tee check/run.txt
+adb pull /sdcard/Android/data/ru.voennayapensiya.app.pilot/files/home.png check/home.png || true
 grep -Fq 'OK (1 test)' check/run.txt

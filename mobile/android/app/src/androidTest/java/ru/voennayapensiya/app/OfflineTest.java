@@ -1,6 +1,23 @@
 package ru.voennayapensiya.app;
 
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.view.PixelCopy;
+import android.view.Window;
+import androidx.core.content.FileProvider;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.file.Files;
+import org.json.JSONObject;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -28,6 +45,58 @@ public class OfflineTest {
         fail("No result for " + expr + ", page " + js("document.title + ' ' + document.body.innerText.slice(0,200)"));
     }
 
+    // Use the real bridge, Android ContentResolver and local file. Only replace
+    // the external document picker's response, including the cancellation case.
+    private void verifyDocument() throws Exception {
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        Context context = inst.getTargetContext();
+        File file = File.createTempFile("pension", ".json", context.getCacheDir());
+        Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
+        IntentFilter filter = new IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
+        filter.addDataType("application/json");
+        try {
+            for (boolean save : new boolean[]{false, true}) {
+                int code = save ? Activity.RESULT_OK : Activity.RESULT_CANCELED;
+                Instrumentation.ActivityResult answer = new Instrumentation.ActivityResult(code, new Intent().setData(uri));
+                Instrumentation.ActivityMonitor monitor = inst.addMonitor(filter, answer, true);
+                try {
+                    js("window.exported=false;exportBackup(false).then(()=>window.exported=true)");
+                    waitFor("window.exported");
+                    assertEquals(1, monitor.getHits());
+                    assertEquals(save ? "true" : "false", js("load('vp_export_day',null)===today()"));
+                    if (!save) assertEquals(0, file.length());
+                } finally {
+                    inst.removeMonitor(monitor);
+                }
+            }
+            JSONObject copy = new JSONObject(new String(Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            assertEquals(3200050, copy.getJSONObject("data").getJSONArray("vp_payments").getJSONObject(0).getInt("regular"));
+        } finally {
+            file.delete();
+        }
+    }
+
+    private void captureHome() throws Exception {
+        Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        LinkedBlockingQueue<Bitmap> images = new LinkedBlockingQueue<>();
+        SystemClock.sleep(1200);
+        app.onActivity(activity -> {
+            Window window = activity.getWindow();
+            Bitmap image = Bitmap.createBitmap(window.getDecorView().getWidth(), window.getDecorView().getHeight(), Bitmap.Config.ARGB_8888);
+            PixelCopy.request(window, image, result -> {
+                if (result == PixelCopy.SUCCESS) images.offer(image);
+            }, new Handler(Looper.getMainLooper()));
+        });
+        Bitmap image = images.poll(6, TimeUnit.SECONDS);
+        if (image != null) {
+            File home = new File(inst.getTargetContext().getExternalFilesDir(null), "home.png");
+            try (FileOutputStream stream = new FileOutputStream(home)) {
+                image.compress(Bitmap.CompressFormat.PNG, 100, stream);
+            }
+        }
+    }
+
     @Test
     public void firstLaunchWithoutNetwork() throws Exception {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
@@ -35,6 +104,7 @@ public class OfflineTest {
             waitFor("window.vpAndroid && document.querySelector('#pay-home') && document.querySelector('header b').textContent.includes('Тест')");
             assertEquals("true", js("isSecureContext && Capacitor.isNativePlatform() && !document.getElementById('installOffer')"));
             assertEquals("true", js("Capacitor.isPluginAvailable('PensionDocuments') && Capacitor.isPluginAvailable('LocalNotifications')"));
+            captureHome();
             js("document.querySelector('#androidTransfer .installAction').click()");
             waitFor("document.querySelector('#androidImportDialog[open] .full')?.textContent.includes('Выбрать файл')");
             assertEquals("true", js("new Set([...document.querySelectorAll('dialog[id]')].map(e=>e.id)).size===document.querySelectorAll('dialog[id]').length"));
@@ -49,6 +119,7 @@ public class OfflineTest {
             js("go('payments');$('pay-regular').value='32000,50';$('pay-regular').dispatchEvent(new Event('input',{bubbles:true}));" +
                "$('pay-match').click();$('pay-save').click()");
             waitFor("load('vp_payments',[])[0]?.receipts[0]===3200050");
+            verifyDocument();
             js("(async()=>{const pw='local-test-only',b=await lockBackup(new TextEncoder().encode(JSON.stringify(backupSnapshot())),pw);" +
                "const data=(await unlockBackup(b,pw)).data;store('vp_payments',[]);applyBackup(data);window.restored=load('vp_payments',[])[0].regular})()");
             waitFor("window.restored===3200050");

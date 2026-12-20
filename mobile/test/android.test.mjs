@@ -20,6 +20,7 @@ test('Обновление только для стабильного релиз
  const release={tag_name:'v6.12.0',assets:[{name:'voennaya-pensiya-6.12.0.apk'}]}
  assert.equal(newerRelease(release,'6.9.0'),'6.12.0')
  assert.equal(newerRelease(release,'6.12.0'),null)
+ assert.equal(newerRelease(release,'6.12.0',true),'6.12.0')
  assert.equal(newerRelease(release,'7.0.0'),null)
  for(const change of [{draft:true},{prerelease:true},{assets:[]},{tag_name:'v6.12.0-rc'},{tag_name:'v6.12.0/'}])
   assert.equal(newerRelease({...release,...change},'6.9.0'),null)

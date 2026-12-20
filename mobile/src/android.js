@@ -11,7 +11,7 @@ async function save(file){
  return result.saved
 }
 
-let events=[],sync=Promise.resolve(),hint=''
+let events=[],sync=Promise.resolve(),hint='',pilot=false
 const optedIn=()=>load('vp_android_reminders',false)===true
 function status(message){
  hint=message
@@ -78,7 +78,7 @@ async function checkUpdates(){
    credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,cache:'no-store'
   })
   if(!res.ok)throw Error()
-  const next=newerRelease(await res.json(),version)
+  const next=newerRelease(await res.json(),version,pilot)
   if(next)out.innerHTML='<a href="https://github.com/Shkribliugli/voennaya-pensiya/releases/tag/v'+next+'" rel="noreferrer">Доступна версия '+next+' · открыть выпуск</a>'
   else out.textContent='В последнем выпуске нет более новой стабильной версии для Android.'
  }catch{out.textContent='Не удалось проверить обновления. Проверьте интернет и повторите позже.'}
@@ -102,7 +102,7 @@ function transfer(){
  modal.id='androidImportDialog'
  modal.setAttribute('aria-labelledby','androidImportTitle')
  modal.innerHTML='<div class="spread"><h2 id="androidImportTitle">Перенос профиля</h2><button class="secondary" aria-label="Закрыть">'+icon('close',18)+'</button></div>'+
-  '<p>1. Откройте веб-версию в том браузере, где считали пенсию. В разделе «Ещё» выберите «История» и скачайте копию с паролем.</p>'+
+  '<p>1. Откройте веб-версию в том браузере, где считали пенсию. В разделе «Ещё» выберите «Резервные копии и история» и скачайте копию с паролем.</p>'+
   '<p>2. Сохраните файл на этом телефоне. Выберите его ниже и введите пароль от копии.</p>'+
   '<small>После подтверждения данные профиля «'+slotName+'» будут заменены. Если хотите их сохранить, сначала сделайте резервную копию.</small>'+
   '<button class="full">Выбрать файл</button>'
@@ -146,7 +146,8 @@ window.addEventListener('DOMContentLoaded',async()=>{
   else if(notification.extra?.slot!==profileSlot)go('settings')
  })
  const info=await App.getInfo()
- if(info.id.endsWith('.pilot')){
+ pilot=info.id.endsWith('.pilot')
+ if(pilot){
   settings.querySelector('h2 small').textContent=version+' · Тест'
   $('androidVersion').textContent='Тестовая сборка. Перед установкой другой версии сохраните копию профиля. Проверка выполняется через GitHub.'
   document.querySelector('header b').textContent='Военная пенсия · Тест'

@@ -21,7 +21,7 @@ export function signals(events,slot,alarmTime,now){
  return list
 }
 
-export function newerRelease(release,current){
+export function newerRelease(release,current,pilot=false){
  const match=/^v(\d+)\.(\d+)\.(\d+)$/.exec(release.tag_name)
  if(!match||release.draft||release.prerelease)return null
  const candidate=match[0].slice(1)
@@ -31,5 +31,5 @@ export function newerRelease(release,current){
   const n=Number(match[i+1])
   if(n!==installed[i])return n>installed[i]?candidate:null
  }
- return null
+ return pilot?candidate:null
 }

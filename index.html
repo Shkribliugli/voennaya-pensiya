@@ -909,6 +909,7 @@ function renderDashboard(){
   resetAlternative()
   showExit(false)
  }catch(e){
+  window.vpAndroid?.reminders([])
   el.innerHTML=`<div class="card"><h2>Моя выслуга</h2><p>${escW(e.message)}</p><button class="full" onclick="go('service')">Проверить периоды</button></div>`
  }
 }
