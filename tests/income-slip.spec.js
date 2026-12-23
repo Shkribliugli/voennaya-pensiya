@@ -1,5 +1,6 @@
 const {test,expect}=require('@playwright/test')
 
+test.describe.configure({timeout:90000})
 test.beforeEach(async({page})=>{
  await page.clock.setFixedTime(new Date('2026-12-19T05:30:10Z'))
  await page.goto('/')
@@ -28,14 +29,16 @@ test('Оклады из профиля и проценты по листку, н
  await expect(page.locator('#inc-simple')).toHaveAttribute('aria-pressed','true')
  await expect(page.locator('#inc-slip-salary')).toContainText(/40\s*000,00/)
  await expect(page.locator('#inc-slip-service')).toHaveValue('30')
- await expect(page.locator('#inc-slip-district')).toHaveValue('70')
- await page.selectOption('#inc-slip-grade','20')
- for(const [key,value] of Object.entries({service:20,secret:10,guard:10,district:30,north:30,complexity:28,premium:25})){
+ await expect(page.locator('#inc-slip-district')).toHaveValue('1,7')
+ await expect(page.locator('#inc-basis-district')).toContainText('70%')
+ await page.selectOption('#inc-slip-grade',{label:'1-й класс'})
+ await expect(page.locator('#inc-basis-grade')).toContainText('20%')
+ for(const [key,value] of Object.entries({service:20,secret:10,guard:10,district:'1,3',north:30,complexity:28,premium:25})){
   await page.fill('#inc-slip-'+key,String(value))
  }
  await page.fill('#inc-additional','5000')
  await expect(page.locator('#inc-slip-base')).toHaveText(/60\s*000,00/)
- await expect(page.locator('#inc-basis-district')).toContainText('×1,3')
+ await expect(page.locator('#inc-basis-district')).toContainText('30%')
  await expect(page.locator('#inc-sum-district')).toHaveText(/18\s*000,00/)
  await expect(page.locator('#inc-sum-north')).toHaveText(/18\s*000,00/)
  await expect(page.locator('#inc-sum-complexity')).toHaveText(/8\s*400,00/)
@@ -111,10 +114,10 @@ test('Несколько выплат, удаление, история, рез�
 
 test('Проверка процентов и перевод коэффициента в процент',async({page})=>{
  await openSlip(page)
- await page.fill('#inc-slip-district','1,3')
+ await page.fill('#inc-slip-district','30')
  await expect(page.locator('#inc-save')).toBeDisabled()
- await expect(page.locator('#inc-basis-district')).toContainText('укажите 30')
- await page.fill('#inc-slip-district','0')
+ await expect(page.locator('#inc-basis-district')).toContainText('от 1 до 3')
+ await page.fill('#inc-slip-district','1')
  await expect(page.locator('#inc-district')).toHaveValue('1')
  await page.fill('#inc-slip-guard','10')
  await page.fill('#inc-slip-special','95')

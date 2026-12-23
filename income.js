@@ -3,6 +3,7 @@ const income=(()=>{
  const key='vp_income'
  const fsbFields=['guard','complexity','additional']
  const maxPayments=20
+ const grades=[['0','Нет'],['5','3-й класс'],['10','2-й класс'],['20','1-й класс'],['30','Мастер']]
  const payUnits={rub:'Сумма до НДФЛ, ₽',post:'% от должностного оклада',salary:'% от суммы окладов'}
  const validPayments=rows=>Array.isArray(rows)&&rows.length<=maxPayments&&rows.every(row=>
   row&&typeof row==='object'&&!Array.isArray(row)&&Object.keys(row).length===3&&
@@ -156,12 +157,15 @@ const income=(()=>{
    Object.keys(template).every(k=>
     Object.hasOwn(v,k)&&typeof v[k]===typeof template[k]&&(typeof v[k]!=='string'||v[k].length<=(k==='place'?270:90)))&&
    [...$('agency').options].some(opt=>opt.value===v.agency)&&(!v.type||payTypes[v.agency]?.some(([t])=>t===v.type))&&
-   ['estimate','actual','manual'].includes(v.taxMode)&&['percent','rub'].includes(v.unit)&&['0','5','10','20','30'].includes(v.grade)
+   ['estimate','actual','manual'].includes(v.taxMode)&&['percent','rub'].includes(v.unit)&&grades.some(([rate])=>rate===v.grade)
  }
  function valid(data){
   return data&&typeof data==='object'&&!Array.isArray(data)&&
    (data.draft===null||validInput(data.draft))&&Array.isArray(data.records)&&data.records.length<=1200&&
-   data.records.every(r=>r&&validInput(r.input)&&Number.isSafeInteger(r.net)&&r.net>=0&&Number.isSafeInteger(r.gross)&&r.gross>=r.net&&
+   (data.selected==null||typeof data.selected.month==='string'&&monthOK(data.selected.month)&&
+    typeof data.selected.asOf==='string'&&monthOK(data.selected.asOf))&&
+   data.records.every(r=>r&&validInput(r.input)&&(r.useServicePlace==null||typeof r.useServicePlace==='boolean')&&
+    Number.isSafeInteger(r.net)&&r.net>=0&&Number.isSafeInteger(r.gross)&&r.gross>=r.net&&
     Array.isArray(r.lines)&&r.lines.length<=40+2*(r.input.payments?.length||0)&&r.lines.every(line=>Array.isArray(line)&&line.length===2&&line.every(t=>typeof t==='string'&&t.length<=500)))&&
    new Set(data.records.map(r=>r.input.month)).size===data.records.length
  }
@@ -171,17 +175,43 @@ const income=(()=>{
   const s=new Date(month+'-01T12:00Z').toLocaleDateString('ru-RU',{year:'numeric',month:'long',timeZone:'UTC'})
   return s.charAt(0).toUpperCase()+s.slice(1).replace(/\s*г\.$/,'')
  }
+ function monthOptions(select,value,records=[]){
+  const now=thisMonth()
+  const months=new Set([value,...records.map(r=>r.input.month).filter(m=>m<=now)])
+  for(let y=+now.slice(0,4);y>=2025;y--)for(let m=12;m>0;m--){
+   const month=y+'-'+String(m).padStart(2,'0')
+   if(month<=now)months.add(month)
+  }
+  select.replaceChildren(...[...months].sort().reverse().map(m=>new Option(monthName(m),m)))
+  select.value=value
+ }
+ const recordAt=(data,month)=>data.records.find(r=>r.input.month===month)
+ const selection=month=>month===thisMonth()?null:{month,asOf:thisMonth()}
+ const frozen=v=>({...v,linked:false,autoService:false,autoPlace:false,years:''})
+ const snapshot=(v,x)=>({input:frozen(v),useServicePlace:v.autoPlace,gross:x.gross,net:x.net,lines:breakdown(v,x)})
+ function saveMonth(data,saved,oldMonth){
+  const {input}=saved
+  const records=[saved,...data.records.filter(r=>r.input.month!==input.month&&r.input.month!==oldMonth)]
+  records.sort((a,b)=>b.input.month.localeCompare(a.input.month))
+  return store(key,{...data,selected:selection(input.month),records})
+ }
  function rateFor(place){
   if(!place)return ''
   const point=localPoint(place)
   return point==null?'':rateText(point)
+ }
+ function districtPercent(raw){
+  try{
+   const rate=readAmount(raw,'Районный коэффициент',3,true)-100
+   return rate>=0?rate:null
+  }catch{return null}
  }
  function profileSource(month){
   const ps=periods().filter(p=>p.start)
   const formAgency=$('agency').value
   const when=month===thisMonth()?today():new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10)
   const rows=ps.filter(p=>p.start<=when).map(p=>p.ongoing||p.end>when?{...p,ongoing:true,end:''}:p)
-  const active=rows.find(p=>p.ongoing)
+  const active=rows.find(p=>p.ongoing||p.end===when)
   const agency=(!$('post').value&&!$('rank').value&&active?.agency)||formAgency
   let service='',note=''
   const manual=$('manualbonus').checked&&agency===formAgency&&$('bonus').value.trim()
@@ -206,12 +236,25 @@ const income=(()=>{
   delete next.payments
   return next
  }
- function current(){
-  const {draft}=readData()
-  let input=draft?{...draft}:{...template,month:thisMonth()}
-  if(input.month!==thisMonth())input=monthly(input,thisMonth())
+ function inputFor(data,month,source){
+  const now=thisMonth()
+  const draft=month===now&&data.draft?.month===now?data.draft:null
+  const saved=recordAt(data,month)?.input
+  const seed=source||data.draft||data.records.find(r=>r.input.month<month)?.input
+  const input=draft||saved?structuredClone(draft||saved):seed?monthly(seed,month):{...template,month}
+  // У сохранённого листка ставка фиксирована. Для нового месяца снова ищем место по датам службы.
+  if(!draft&&!saved&&seed&&!seed.autoPlace){
+   const origin=recordAt(data,seed.month)
+   if(origin?.useServicePlace&&origin.input.place===seed.place&&origin.input.district===seed.district)input.autoPlace=true
+  }
   sync(input)
+  if(!input.post||!input.rank||payTypes[input.agency]&&!input.type)input.linked=false
   return input
+ }
+ function current(data=readData()){
+  const chosen=data.selected
+  const month=chosen?.asOf===thisMonth()&&recordAt(data,chosen.month)?chosen.month:thisMonth()
+  return inputFor(data,month)
  }
  function sync(v){
   const src=profileSource(v.month)
@@ -303,14 +346,16 @@ const income=(()=>{
  function home(){
   let v,x
   try{
-   v=current()
-   if(!readData().draft&&!periods().some(p=>p.ongoing&&p.kind!=='Срочная служба'))v=null
+   const data=readData()
+   v=current(data)
+   if(!data.draft&&!recordAt(data,v.month)&&!periods().some(p=>p.ongoing&&p.kind!=='Срочная служба'))v=null
    if(v?.post&&v.rank&&(!payTypes[v.agency]||v.type))x=calculate(v)
   }catch{}
   return `<button type="button" id="incomeHome" onclick="go('earnings')">
    <span class="incomeWallet">${icon('wallet',24)}</span>
-   <span>Денежное довольствие<b>${x?format(x.split?.main??x.net):'Рассчитать на руки'}</b>
-   ${x?`<small>${x.split?'На руки без доплаты':'Оценка на руки'} · ${monthName(v.month)}</small>`:''}</span>${icon('arrow',18)}</button>`
+   <span>Денежное довольствие${x?`<small>${monthName(v.month)} · на руки</small>`:''}
+   <b>${x?format(x.net):'Рассчитать на руки'}</b>
+   ${x?.split?`<small>Без разовых доплат <strong>${format(x.split.main)}</strong></small>`:''}</span>${icon('arrow',18)}</button>`
  }
  const choice=(k,text,items=[])=>`<label class="incField">${text}<select id="inc-${k}" data-inc="${k}">${items.map(([id,n])=>`<option value="${id}">${n}</option>`).join('')}</select></label>`
  const field=(k,text,hint='0')=>`<label class="incField">${text}<input id="inc-${k}" data-inc="${k}" autocomplete="off" inputmode="decimal" maxlength="16" placeholder="${hint}"></label>`
@@ -329,7 +374,7 @@ const income=(()=>{
   ['secret','2.5','За секретность','post'],
   ['guard','2.6 (24)','Охрана границы','post'],
   ['special','2.6','Другие особые условия','post'],
-  ['district','2.7','Районное повышение','base'],
+  ['district','2.7','Районный коэффициент','base'],
   ['north','2.8','Северная надбавка','base'],
   ['complexity','2.10 (01)','Сложность и значимость','post'],
   ['premium','2.11','Премия','salary']
@@ -337,17 +382,17 @@ const income=(()=>{
  function slipForm(){
   const rates=slipRows.map(([k,code,title])=>{
    const control=k==='grade'?
-    '<select id="inc-slip-grade" data-slip="grade" aria-describedby="inc-basis-grade inc-sum-grade">'+[0,5,10,20,30].map(n=>`<option value="${n}">${n}%</option>`).join('')+'</select>':
-    `<span class="slipInput"><input id="inc-slip-${k}" data-slip="${k}" aria-describedby="inc-basis-${k} inc-sum-${k}" inputmode="${k==='district'?'numeric':'decimal'}" autocomplete="off" maxlength="16" placeholder="0"><b aria-hidden="true">%</b></span>`
-   return (k==='district'?'<div class="slipBase"><span>База для района и Севера</span><strong id="inc-slip-base"></strong></div>':'')+
-    `<div class="slipRow"><label for="inc-slip-${k}"><span>${code}</span> ${title}</label>${control}
+    '<select id="inc-slip-grade" data-slip="grade" aria-describedby="inc-basis-grade inc-sum-grade">'+grades.map(([rate,title])=>`<option value="${rate}">${title}</option>`).join('')+'</select>':
+    `<span class="slipInput"><input id="inc-slip-${k}" data-slip="${k}" aria-describedby="inc-basis-${k} inc-sum-${k}" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="${k==='district'?'1,3':'0'}"><b aria-hidden="true">${k==='district'?'×':'%'}</b></span>`
+   return (k==='district'?'<div class="slipBase"><span>База для района и Севера</span><strong id="inc-slip-base"></strong></div><div id="inc-slip-place"></div>':'')+
+    `<div class="slipRow slip-${k}"><label for="inc-slip-${k}"><span>${code}</span> ${title}</label>${control}
      <small id="inc-basis-${k}"></small><strong id="inc-sum-${k}"></strong></div>`
   }).join('')
   return `<div id="inc-layout" class="segments" role="group" aria-label="Ввод надбавок" hidden>
     <button type="button" id="inc-simple">По листку</button><button type="button" id="inc-full">Подробно</button></div>
    <div id="inc-slip" class="card" hidden>
     <h2>Начисления</h2>
-    <small>Проверьте проценты по листку. Под каждым полем показана сумма до вычета НДФЛ.</small>
+    <small>Выберите классность и проверьте место службы. Под каждым полем указана сумма до НДФЛ.</small>
     <div id="inc-slip-salary"></div>
     ${rates}
     <div id="inc-slip-other"></div>
@@ -367,10 +412,12 @@ const income=(()=>{
    </div>`
  }
  function placeFields(prefix){
-  return `<label class="incField">Место службы<input type="search" maxlength="150" id="inc-${prefix}place" placeholder="Город или посёлок" autocomplete="off"></label>
+  const place=`<label class="incField">Место службы<input type="search" maxlength="150" id="inc-${prefix}place" placeholder="Город или посёлок" autocomplete="off"></label>
   <div class="incPlaces" id="inc-${prefix}results"></div>
+  <small id="inc-${prefix}placeInfo"></small>`
+  return `${prefix?place:`<div id="inc-full-place"><div id="inc-picker">${toggle('autoPlace','Место из истории службы')}${place}</div></div>`}
   ${field(prefix+'district','Районный коэффициент','Например, 1,3')}
-  <small id="inc-${prefix}placeInfo"></small>
+  ${prefix?'':'<small id="inc-districtRate"></small>'}
   ${field(prefix+'north','Северная надбавка, %')}
   <small>Укажите подтверждённый процент по стажу в этой местности. Районный коэффициент и северная надбавка начисляются отдельно.</small>`
  }
@@ -400,20 +447,30 @@ const income=(()=>{
  const el=k=>$('inc-'+k)
  const show=(k,yes)=>{el(k).hidden=!yes}
  function render(savedInput){
-  const v=savedInput?{...savedInput}:current()
-  if(!v.post||!v.rank||payTypes[v.agency]&&!v.type)v.linked=false
+  const data=readData()
+  const v=typeof savedInput==='string'?inputFor(data,savedInput):savedInput?structuredClone(savedInput):current(data)
+  const drafts=new Map()
+  const now=thisMonth()
+  if(savedInput&&(v.month===now||recordAt(data,v.month))){
+   data.selected=selection(v.month)
+   store(key,data)
+  }
   const root=$('earnings')
   root.innerHTML=tabs('earnings')+`<h1>Денежное довольствие</h1>
-   <div class="incMonth">${icon('cal',18)}<select id="inc-month" data-inc="month" aria-label="Расчётный месяц"></select></div>
+   <div class="incMonth">
+    <button id="inc-prevMonth" class="secondary" aria-label="Предыдущий месяц">${icon('arrow',18)}</button>
+    <select id="inc-month" data-inc="month" aria-label="Расчётный месяц"></select>
+    <button id="inc-nextMonth" class="secondary" aria-label="Следующий месяц">${icon('arrow',18)}</button>
+   </div>
    <div id="inc-hero" class="incHero" aria-live="polite"></div>
-   <small class="incHelp">Оценка за полный месяц. Черновик текущего месяца сохраняется на устройстве. Прошлые месяцы сохраняйте в историю.</small>
+   <small class="incHelp" id="inc-monthHelp"></small>
    ${group('base','Ведомство и оклады',
     toggle('linked','Брать оклады из профиля')+
     '<div id="inc-book">'+choice('agency','Ведомство')+choice('type','Вид службы')+payFields('')+'</div><small id="inc-bookNote"></small>'+
     toggle('autoService','Определить выслугу автоматически')+field('years','Подтверждённая выслуга для надбавки, лет','Или укажите процент ниже')+field('service','Надбавка за выслугу, %')+'<small id="inc-serviceInfo"></small>',!v.post||!v.rank)}
    ${slipForm()}
    ${group('extra','Надбавки и премия',
-    choice('grade','Классная квалификация',[['0','Нет'],['5','3-й класс · 5%'],['10','2-й класс · 10%'],['20','1-й класс · 20%'],['30','Мастер · 30%']])+
+    choice('grade','Классная квалификация',grades.map(([rate,name])=>[rate,rate==='0'?name:name+' · '+rate+'%']))+
     field('secret','За секретность, %')+
     '<div id="inc-fsb" hidden><h3>Надбавки ФСБ</h3><small>Укажите только назначенные выплаты. Процент можно ввести вручную.</small>'+
     rateField('guard')+
@@ -425,7 +482,7 @@ const income=(()=>{
     choice('unit','Как указать премию',[['percent','Процент от суммы окладов'],['rub','Сумма в рублях']])+
     field('premium','Премия за месяц, %')+field('other','Другие начисления, ₽')+
     '<small>Облагаемые выплаты без районного повышения. Если порядок другой, укажите итоговые суммы и НДФЛ по листку.</small>')}
-   ${group('region','Место службы и Север',toggle('autoPlace','Брать место из периодов службы')+placeFields(''),!v.district)}
+   ${group('region','Место службы и Север',placeFields(''),!v.district)}
    ${paymentForm()}
    ${group('taxes','НДФЛ и удержания',
     choice('taxMode','Как посчитать НДФЛ',[['estimate','Автоматически'],['actual','По базе с начала года'],['manual','Сумма из листка']])+
@@ -439,8 +496,9 @@ const income=(()=>{
     <details id="inc-details"><summary>Расчётный листок</summary><div id="inc-lines"></div></details>
     ${field('paid','Получено за месяц, ₽','Для сверки, включая аванс')}
     <div id="inc-diff" role="status"></div>
-    <button class="full" id="inc-save">Сохранить в историю</button>
-    <div id="inc-saved" role="status" hidden>Расчёт сохранён. <button class="secondary" onclick="go('history')">Открыть историю</button></div>
+    <button class="full" id="inc-save"></button>
+    <div id="inc-saved" role="status" hidden></div>
+    <button class="secondary full" id="inc-archive" onclick="go('history')" hidden>История и сравнение месяцев</button>
    </div>
    ${group('compare','Сравнить условия службы','<p>Измените одно или несколько условий. Пустое поле оставляет текущее значение. Сравнение не сохраняется.</p>'+
     payFields('alt')+placeFields('alt')+field('altPension','Коэффициент для пенсии после переезда','Как в профиле')+
@@ -448,12 +506,40 @@ const income=(()=>{
    ${sources.replaceAll('<a ','<a target="_blank" rel="noopener noreferrer" ')}
    <button id="inc-clear" class="secondary full">Сбросить черновик</button>`
   for(const opt of $('agency').options)el('agency').add(new Option(opt.textContent,opt.value))
-  const now=thisMonth()
-  for(let y=+now.slice(0,4);y>=2026;y--)for(let m=12;m>0;m--){
-   const month=y+'-'+String(m).padStart(2,'0')
-   if(month<=now)el('month').add(new Option(monthName(month),month))
+  monthOptions(el('month'),v.month,data.records)
+  el('prevMonth').onclick=()=>openMonth(el('month').options[el('month').selectedIndex+1]?.value)
+  el('nextMonth').onclick=()=>openMonth(el('month').options[el('month').selectedIndex-1]?.value)
+  function monthStatus(saved){
+   const month=el('month')
+   el('prevMonth').disabled=month.selectedIndex===month.options.length-1
+   el('nextMonth').disabled=month.selectedIndex===0
+   el('save').textContent='Сохранить за '+monthName(v.month).toLowerCase()
+   el('monthHelp').textContent=(saved?'В истории есть расчёт за этот месяц. ':'')+
+    (v.month===now?'Черновик текущего месяца сохраняется на устройстве.':'Сохраните изменения за этот месяц в историю.')+
+    (v.month<'2025-10'?' Проверьте оклады по листку за выбранный месяц.':'')
+   show('clear',v.month===now)
+   show('archive',saved||readData().records.length>0)
   }
-  if(!el('month').options.length)el('month').add(new Option(monthName(now),now))
+  function openMonth(month){
+   if(!month||month===v.month)return
+   drafts.set(v.month,structuredClone(v))
+   const data=readData()
+   const saved=recordAt(data,month)
+   const next=drafts.get(month)||inputFor(data,month,v)
+   for(const k of [...fsbFields,'payments'])delete v[k]
+   Object.assign(v,next)
+   if(month===now||saved){
+    data.selected=selection(month)
+    store(key,data)
+   }
+   sync(v)
+   resetCompare()
+   applyFields()
+   monthStatus(saved)
+   show('saved',false)
+   if(!v.post||!v.rank)el('base').open=true
+   update()
+  }
   const alt={}
   let simple=true
   function layout(){
@@ -462,6 +548,8 @@ const income=(()=>{
    show('slip',fsb&&simple)
    show('extra',!fsb||!simple)
    show('region',!fsb||!simple)
+   const host=el(fsb&&simple?'slip-place':'full-place')
+   if(el('picker').parentNode!==host)host.append(el('picker'))
    show('separate',fsb)
    el('simple').setAttribute('aria-pressed',String(simple))
    el('full').setAttribute('aria-pressed',String(!simple))
@@ -490,17 +578,14 @@ const income=(()=>{
     const input=el('slip-'+k)
     const fixed=k==='premium'&&v.unit==='rub'
     if(k==='premium')input.nextElementSibling.textContent=fixed?'₽':'%'
-    if(k!=='district'&&input!==document.activeElement)input.value=v[k]??''
+    if(input!==document.activeElement)input.value=v[k]??''
     const basis=source==='post'?x?.items.post:x?.[source]
     let note=fixed?'Сумма из режима «Подробно»':basis==null?'':'от '+format(basis)
+    if(k==='grade')note=v.grade+'% '+note
     if(k==='district'){
-     let rate
-     try{rate=readAmount(v.district,'Коэффициент',3,true)-100}catch{}
-     const ok=rate>=0
-     if(input!==document.activeElement)input.value=ok?String(rate):''
-     input.setAttribute('aria-invalid',String(!ok))
-     note=ok?'×'+asText(rate+100)+(v.autoPlace?' · сверьте с листком':' · вручную')+(note?' · '+note:''):
-      'Введите целый процент от 0 до 200. Для коэффициента 1,3 укажите 30.'
+     const rate=districtPercent(v.district)
+     input.setAttribute('aria-invalid',String(rate==null))
+     note=rate==null?'Введите коэффициент от 1 до 3, например 1,3.':rate+'% '+note
     }
     if(k==='service'&&noBonus)note='Уточните процент по листку'
     el('basis-'+k).textContent=note
@@ -511,9 +596,8 @@ const income=(()=>{
    const k=field.dataset.slip
    let value=field.value
    if(k==='district'){
-    const rate=value.trim().replace(',','.')
-    value=/^\d{1,3}(\.0{1,2})?$/.test(rate)&&Number(rate)<=200?asText(100+Number(rate)):''
     v.autoPlace=el('autoPlace').checked=false
+    el('results').replaceChildren()
    }
    if(k==='service'){
     v.autoService=el('autoService').checked=false
@@ -614,12 +698,16 @@ const income=(()=>{
    el('results').replaceChildren()
   }
   function placeNote(prefix,label){
+   if(!prefix&&label&&rateFor(label)&&districtPercent(v.district)!=null&&districtPercent(v.district)!==districtPercent(rateFor(label))){
+    el('placeInfo').textContent='По месту службы '+rateFor(label)+'. В расчёте используем введённый коэффициент '+v.district+'.'
+    return
+   }
    if(label&&label.endsWith(' · Приморский край')&&!rateFor(label)){
     el(prefix+'placeInfo').textContent='Уточните, входит ли территория в приграничную зону. Для указанных в п. 7 постановления № 1237 территорий применяется 1,3. В остальных случаях проверьте коэффициент по документам.'
     return
    }
-   el(prefix+'placeInfo').textContent=label?(rateFor(label)?'По справочнику № 1237 для этого места '+rateFor(label)+'. Сверьте с документами.':
-    'Для этого места нужны данные из листка. Укажите коэффициент вручную.'):(prefix?'Без переезда оставьте поле пустым.':'Если повышение не положено, укажите 1. Место проживания на пенсии не используется.')
+   el(prefix+'placeInfo').textContent=label?(rateFor(label)?'По месту службы '+rateFor(label)+'. Если в листке другое значение, введите его ниже.':
+    'Для этого места уточните коэффициент по листку.'):(prefix?'Без переезда оставьте поле пустым.':'Выберите населённый пункт или введите коэффициент ниже. Без повышения укажите 1.')
   }
   function search(prefix){
    const input=el(prefix+'place'),results=el(prefix+'results')
@@ -718,7 +806,10 @@ const income=(()=>{
    el('serviceInfo').textContent=v.autoService?(noBonus?'Нет подтверждённой выслуги. Пока учтено 0%. Отключите автоматический расчёт, чтобы ввести процент.':src.note):v.years.trim()?'Ставка по числу полных лет. Очистите поле лет, чтобы указать свой процент.':'Введите установленную надбавку из расчётного листка.'
    el('premium').previousSibling.textContent='Премия за месяц, '+(v.unit==='rub'?'₽':'%')
    el('baseNote').textContent=agencyText(v)+(v.service?' · за выслугу '+v.service+'%':'')
-   el('regionNote').textContent=(v.place?v.place.split(' · ')[0]+' · ':'')+(v.district?'×'+v.district:'Уточните коэффициент')+(v.north?' · '+v.north+'%':'')
+   const percent=districtPercent(v.district)
+   el('districtRate').textContent=percent==null?'Введите коэффициент от 1 до 3.':'Районное повышение '+percent+'%'
+   el('autoPlace').closest('label').hidden=!src.place
+   el('regionNote').textContent=(v.place?v.place.split(' · ')[0]+' · ':'')+(percent!=null?'×'+v.district+' (+'+percent+'%)':'Уточните коэффициент')+(v.north?' · '+v.north+'%':'')
    placeNote('',v.place)
    const manual=v.taxMode==='manual'
    show('prev',v.taxMode==='actual'&&!v.month.endsWith('-01'))
@@ -737,7 +828,7 @@ const income=(()=>{
     if(!v.autoService&&v.years.trim()&&!v.service)throw Error('Укажите число полных лет для надбавки от 0 до 99.')
     if(payTypes[v.agency]&&!v.type)throw Error('Выберите вид службы в разделе «Ведомство и оклады».')
     if(!v.post||!v.rank)throw Error('Укажите оба оклада. Если оклада по званию нет, введите 0.')
-    if(!v.district)throw Error(fsb&&simple?'Строка 2.7 - укажите целый процент от 0 до 200. Для коэффициента 1,3 введите 30.':'Укажите коэффициент в разделе «Место службы и Север». Без повышения укажите 1.')
+    if(percent==null)throw Error('Укажите районный коэффициент от 1 до 3. Без повышения введите 1.')
     const x=calculate(v)
     const main=x.split?'Основная выплата на руки':'На руки за месяц'
     const amount=format(x.split?.main??x.net)
@@ -780,13 +871,8 @@ const income=(()=>{
    // Шаг ползунка 1%, при ручном вводе сохраняем сотые доли процента.
    let value=field.type==='checkbox'?field.checked:field.value
    if(field.type==='range')value=el(k).value=String(Math.round(field.valueAsNumber))
-   if(k==='month'){
-    const next=value===thisMonth()?current():monthly(v,value)
-    for(const key of [...fsbFields,'payments'])delete v[key]
-    Object.assign(v,next)
-    sync(v)
-    applyFields()
-   }else if(k==='agency'||k==='type'){
+   if(k==='month')return openMonth(value)
+   if(k==='agency'||k==='type'){
     Object.assign(v,{[k]:value,post:'',rank:'',postChoice:'',rankChoice:'',service:'0',autoService:true,years:''})
     if(k==='agency')v.type=''
     if(v.agency!=='ФСБ')for(const key of [...fsbFields,'payments'])delete v[key]
@@ -825,38 +911,181 @@ const income=(()=>{
    if(!result)return
    const data=readData()
    if(data.records.some(r=>r.input.month===v.month)&&!confirm('Заменить расчёт довольствия за '+monthName(v.month).toLowerCase()+'?'))return
-   const input={...v,linked:false,autoService:false,autoPlace:false,years:''}
-   const saved={input,gross:result.gross,net:result.net,lines:breakdown(v,result)}
-   const records=[saved,...data.records.filter(r=>r.input.month!==v.month)].sort((a,b)=>b.input.month.localeCompare(a.input.month))
-   if(store(key,{draft:v.month===thisMonth()?v:data.draft,records}))show('saved',true)
+   if(v.month===thisMonth())data.draft=v
+   if(saveMonth(data,snapshot(v,result))){
+    el('saved').textContent=monthName(v.month)+' · расчёт сохранён в истории.'
+    monthStatus(true)
+    show('saved',true)
+   }
   }
   el('clear').onclick=()=>{
    if(confirm('Сбросить черновик довольствия? Сохранённые месяцы останутся в истории.')&&store(key,{...readData(),draft:null}))go('earnings')
   }
   applyFields()
+  monthStatus(recordAt(data,v.month))
   placeInput('')
   placeInput('alt')
   resetCompare()
   update()
  }
- function history(){
+ function monthComparison(records,container){
+  if(records.length<2){
+   container.innerHTML='<small>Сохраните ещё один месяц для сравнения.</small>'
+   return
+  }
+  container.innerHTML=`<button type="button" class="full secondary" aria-expanded="false" aria-controls="inc-monthCompare">Сравнить месяцы</button>
+   <div id="inc-monthCompare" hidden>
+    <div class="incPair">
+     <label>Было<select id="inc-from"></select></label>
+     <label>Стало<select id="inc-to"></select></label>
+    </div>
+    <div id="inc-monthDelta" role="status"></div>
+   </div>`
+  const toggle=container.querySelector('button')
+  const from=el('from'),to=el('to')
+  for(const entry of records){
+   const month=entry.input.month
+   for(const select of [from,to])select.add(new Option(monthName(month),month))
+  }
+  from.selectedIndex=1
+  let lastFrom=from.value,lastTo=to.value
+  // Сохранённые итоги имеют приоритет, в том числе в старых резервных копиях.
+  function parts(entry){
+   try{
+    const x=calculate(entry.input)
+    if(x.net!==entry.net||x.gross!==entry.gross)return null
+    return {tax:x.tax,withheld:x.withheld,main:x.split?.main??(x.payments.length?null:x.net),
+     extra:x.split?.extra??(x.payments.length?null:0)}
+   }catch{return null}
+  }
+  function compare(event){
+   if(from.value===to.value){
+    if(event.target===from)to.value=lastFrom
+    else from.value=lastTo
+   }
+   lastFrom=from.value
+   lastTo=to.value
+   const first=records[from.selectedIndex],second=records[to.selectedIndex]
+   const a=parts(first),b=parts(second)
+   const item=(title,left,right)=>`<div class="incChange"><span>${title}</span>
+    <strong>${delta(right-left)}</strong><small>${format(left)} → ${format(right)}</small></div>`
+   let html=item('На руки',first.net,second.net)
+   if(a&&b&&a.main!=null&&b.main!=null&&(a.extra||b.extra)){
+    html+=item('Без разовых доплат',a.main,b.main)+item('Разовые доплаты на руки',a.extra,b.extra)
+   }
+   html+=item('Начислено',first.gross,second.gross)
+   if(a&&b){
+    html+=item('НДФЛ',a.tax,b.tax)
+    if(a.withheld||b.withheld)html+=item('Другие удержания',a.withheld,b.withheld)
+    if(a.main==null||b.main==null)html+='<small>В одном из месяцев известна только общая сумма на руки.</small>'
+   }else html+=item('Все удержания',first.gross-first.net,second.gross-second.net)
+   el('monthDelta').innerHTML=html
+  }
+  from.onchange=to.onchange=compare
+  toggle.onclick=()=>{
+   const panel=el('monthCompare')
+   panel.hidden=!panel.hidden
+   toggle.setAttribute('aria-expanded',String(!panel.hidden))
+   if(!panel.hidden)compare()
+  }
+ }
+ function changeRecordMonth(entry,box){
+  const source=entry.input.month
+  box.innerHTML=`<label class="incField">Правильный месяц<select aria-label="Правильный месяц"></select></label>
+   <div hidden>
+    <label class="incField">Основная база до выбранного месяца, ₽<input inputmode="decimal" maxlength="16"></label>
+    <label class="incField">База по отдельной шкале, ₽<input inputmode="decimal" maxlength="16"></label>
+   </div>
+   <small role="status"></small><button type="button" class="full">Перенести расчёт</button>`
+  const select=box.querySelector('select'),note=box.querySelector('small'),move=box.querySelector('button')
+  const bases=box.querySelector('div')
+  const [pastBase,pastLocal]=bases.querySelectorAll('input')
+  monthOptions(select,source)
+  function preview(){
+   move.disabled=true
+   bases.hidden=entry.input.taxMode!=='actual'||select.value===source||select.value.endsWith('-01')
+   if(select.value===source){
+    note.textContent='Выберите месяц, к которому относится этот листок.'
+    return
+   }
+   const input={...entry.input,month:select.value}
+   if(input.taxMode==='actual'){
+    input.pastBase=bases.hidden?'':pastBase.value
+    input.pastLocal=bases.hidden?'':pastLocal.value
+   }
+   try{
+    const x=calculate(input)
+    note.textContent='На руки '+format(x.net)+'. Все выплаты будут перенесены.'+
+     (input.taxMode==='actual'?' Сверьте налоговую базу с начала года.':'')
+    move.disabled=false
+    return {...snapshot(input,x),useServicePlace:entry.useServicePlace}
+   }catch(error){note.textContent=error.message}
+  }
+  select.onchange=()=>{
+   pastBase.value=pastLocal.value=''
+   preview()
+  }
+  bases.oninput=preview
+  preview()
+  move.onclick=()=>{
+   const saved=preview()
+   if(!saved)return
+   const month=saved.input.month,data=readData()
+   const original=recordAt(data,source)
+   if(JSON.stringify(original)!==JSON.stringify(entry)){
+    history('Запись изменилась. Выберите месяц ещё раз.')
+    return
+   }
+   const replace=!!recordAt(data,month)
+   const changeDraft=month===thisMonth()&&data.draft?.month===month
+   const warning=(replace?' Уже сохранённый расчёт за этот месяц будет заменён.':'')+
+    (changeDraft?' Черновик текущего месяца тоже будет заменён.':'')
+   if(!confirm('Перенести расчёт за '+monthName(source).toLowerCase()+' на '+monthName(month).toLowerCase()+'?'+warning))return
+   if(month===thisMonth())data.draft=saved.input
+   else if(data.draft?.month===source&&JSON.stringify(frozen(data.draft))===JSON.stringify(entry.input)){
+    data.draft=monthly(data.draft,source)
+   }
+   if(saveMonth(data,saved,source))history('Расчёт перенесён на '+monthName(month).toLowerCase()+'.')
+  }
+ }
+ function history(message=''){
   const target=$('incomeHistory')
-  const {records}=readData()
+  const data=readData()
+  const records=data.records.sort((a,b)=>b.input.month.localeCompare(a.input.month))
   target.hidden=!records.length
   $('clearPensions').textContent=records.length?'Очистить расчёты кроме довольствия':'Очистить историю'
   target.innerHTML=records.length?'<h2>Денежное довольствие</h2>':''
+  if(!records.length)return
+  target.insertAdjacentHTML('beforeend',`<div class="card incArchive">
+   <div class="incOpen"><select id="inc-historyMonth" aria-label="Месяц довольствия"></select>
+    <button class="secondary" type="button" id="inc-openMonth">Открыть</button></div>
+   <small id="inc-historyStatus" role="status"></small><div id="inc-comparison"></div>
+  </div>`)
+  el('historyStatus').textContent=message
+  monthOptions(el('historyMonth'),current(data).month,records)
+  el('openMonth').onclick=()=>go('earnings',false,el('historyMonth').value)
+  monthComparison(records,el('comparison'))
   for(const entry of records){
    const {input,lines,net}=entry
    const row=document.createElement('details')
    row.className='card incGroup'
    row.innerHTML=`<summary>${monthName(input.month)}<small>${escW(agencyText(input))} · ${format(net)} на руки за месяц</small></summary>
    ${renderLines(lines)}<button type="button" class="full secondary">Открыть расчёт</button>
+   <button type="button" class="full secondary" aria-expanded="false">Изменить месяц</button>
+   <div class="incMove" hidden></div>
    <button type="button" class="full secondary">Удалить месяц</button>`
-   const [open,remove]=row.querySelectorAll('button')
+   const [open,move,remove]=row.querySelectorAll('button')
    open.onclick=()=>go('earnings',false,input)
+   move.onclick=()=>{
+    const box=row.querySelector('.incMove')
+    box.hidden=!box.hidden
+    move.setAttribute('aria-expanded',String(!box.hidden))
+    if(!box.hidden)changeRecordMonth(entry,box)
+   }
    remove.onclick=()=>{
     if(!confirm('Удалить расчёт за '+monthName(input.month).toLowerCase()+'?'))return
     const data=readData()
+    if(data.selected?.month===input.month)delete data.selected
     if(store(key,{...data,records:data.records.filter(r=>r.input.month!==input.month)}))history()
    }
    target.append(row)

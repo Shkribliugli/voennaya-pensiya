@@ -338,14 +338,18 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 #incomeHome{width:100%;margin:12px 0;padding:16px 18px;display:flex;align-items:center;gap:14px;text-align:left;border-radius:22px;background:var(--panel,var(--surface));box-shadow:var(--depth);color:var(--ink);border:1px solid var(--border);backdrop-filter:var(--blur,none);-webkit-backdrop-filter:var(--blur,none)}
 #incomeHome>span:nth-child(2){flex:1;min-width:0;color:var(--muted);font-size:14px;font-weight:600;line-height:1.35}
 #incomeHome b{display:block;color:var(--ink);font-size:20px;letter-spacing:-.4px;margin-top:3px;overflow-wrap:anywhere;white-space:normal}
-#incomeHome small{display:block;margin-top:5px;font-weight:400;font-size:13px}
+#incomeHome small{display:block;margin-top:5px;font-weight:400;font-size:13px;overflow-wrap:anywhere}
+#incomeHome strong{font-weight:600;white-space:nowrap;color:var(--ink)}
 #incomeHome .incomeWallet{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:var(--mint);color:var(--gain);flex-shrink:0}
 #incomeHome>svg{color:var(--accent);flex-shrink:0}
 .segments.incomeTabs{margin:0 0 18px}
 #earnings h1{margin:5px 0 12px}
 #earnings :is(input,select):not([type=checkbox]){max-width:100%;width:100%;min-width:0;margin:7px 0 0;font-size:16px;box-sizing:border-box}
-#earnings .incMonth{display:flex;align-items:center;gap:6px;color:var(--accent);margin-bottom:13px}
-#earnings .incMonth select{width:auto;max-width:90%;height:auto;min-height:44px;color:inherit;background:transparent;box-shadow:none;border:0;font-weight:650;margin:0;padding:0 5px}
+#earnings .incMonth{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:14px 0}
+.incMonth button{display:grid;place-items:center;margin:0;min-height:44px;padding:0;border-radius:50%}
+#inc-prevMonth svg{transform:rotate(180deg)}
+.incMonth button:disabled{opacity:.42}
+#earnings #inc-month{min-height:44px;font-weight:650;margin:0;padding:6px 10px;text-align:center;text-align-last:center}
 .incHero{position:relative;padding:20px;color:#fff;overflow:hidden;border-radius:24px;isolation:isolate;background:radial-gradient(ellipse at 115% -25%,#18afaf 0%,transparent 68%),linear-gradient(125deg,#0d377b,#075471 75%);box-shadow:var(--depth)}
 .incHero:before,.incHero:after{content:'';position:absolute;z-index:-1;right:-40px;top:-135px;width:220px;height:220px;border-radius:48px;transform:rotate(31deg);border:1px solid #fff3;background:#ffffff09}
 .incHero:after{right:-116px;top:-96px}
@@ -371,6 +375,11 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 .slipInput b{position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 #earnings .slipRow :is(input,select){margin:0;padding:6px;min-height:44px;font-weight:600}
 #earnings .slipRow input{padding-right:29px;text-align:right}
+#earnings .slip-grade{grid-template-columns:minmax(0,1fr) 120px}
+#earnings .slip-district input{padding:6px 10px 6px 28px}
+.slip-district .slipInput b{left:10px;right:auto}
+#inc-slip-place #inc-picker{padding-top:2px}
+#inc-picker .incField{margin-top:12px}
 #earnings .slipRow small{margin:0;grid-column:1;grid-row:2;font-size:13px;line-height:1.35}
 .slipRow strong{grid-row:2;grid-column:2;justify-self:end;text-align:right;font-size:15px}
 .slipBase{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;background:var(--soft);border-radius:14px;color:var(--accent);padding:11px 12px;font-size:14px;font-weight:600;margin:12px 0 0}
@@ -416,9 +425,29 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 #inc-details{margin-top:16px}
 #inc-details summary,#earnings .incSources summary{font-weight:600;color:var(--accent);padding-block:8px}
 #inc-diff:not(:empty),#inc-saved,.incShift{background:var(--soft);border-radius:16px;padding:12px 14px;margin:14px 0 6px;font-size:15px}
-#inc-saved button{display:block;margin-top:8px}
-#inc-save,#inc-clear,#inc-reset,#incomeHistory button{margin-top:16px}
-#inc-save:disabled{opacity:.55}
+#inc-save,#inc-clear,#inc-reset,#incomeHistory button,#inc-archive{margin-top:14px}
+#inc-save:disabled,#incomeHistory button:disabled{opacity:.55}
+#incomeHistory .incArchive{padding:16px}
+.incOpen,.incPair{display:grid;gap:10px;align-items:center;grid-template-columns:minmax(0,1fr) auto}
+#incomeHistory .incOpen button,#incomeHistory .incOpen select{margin:0;min-height:46px;padding:8px 12px}
+#incomeHistory select{min-width:0;width:100%;margin-top:7px;padding:8px;font-size:16px;font-weight:600}
+#incomeHistory #inc-historyStatus:empty{display:none}
+.incPair{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+#incomeHistory .incPair label{font-size:14px;min-width:0;margin:0}
+.incChange{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;flex-wrap:wrap;font-size:15px;padding:12px 0;border-bottom:1px solid var(--border)}
+.incChange strong{margin-left:auto}
+.incChange:first-child{color:var(--accent);background:var(--soft);border:0;border-radius:16px;padding:12px;font-weight:600}
+.incChange:first-child strong{font-size:19px}
+.incChange:last-child{border:0;padding-bottom:0}
+#incomeHistory .incChange small{width:100%;margin:0;font-weight:400}
+.incMove{padding:12px 0;margin-top:12px;border-block:1px solid var(--border)}
+.incMove label{display:block;margin:0}
+.incMove div label{margin-top:12px}
+@media(max-width:415px){
+ .incPair{grid-template-columns:minmax(0,1fr)}
+ #incomeHistory .incPair label{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center}
+ #incomeHistory .incPair select{margin:0}
+}
 .incShift strong{display:block;color:var(--accent);font-size:23px}
 .incPlaces{max-height:250px;overflow:auto}
 .incPlaces button{margin:9px 0 0;text-align:left}
