@@ -7,7 +7,7 @@ const income=(()=>{
   grade:'Классность',secret:'За секретность',guard:'Охрана государственной границы',
   special:'Особые условия',district:'Районное повышение',north:'Северная надбавка',
   complexity:'Сложность и значимость службы',premium:'Премия',
-  additional:'Доплата младшим офицерам и прапорщикам',other:'Другие начисления'
+  additional:'Дополнительная доплата',other:'Другие начисления'
  }
  const baseRates=[[2400000,13],[5000000,15],[20000000,18],[50000000,20],[Infinity,22]]
  const localRates=[[5000000,13],[Infinity,15]]
@@ -58,7 +58,7 @@ const income=(()=>{
    if(rates.guard+rates.special>10000)throw Error('Охрана границы и остальные особые условия суммарно превышают 100%. Проверьте проценты.')
    items.guard=part(post,rates.guard)
    items.complexity=part(post,rates.complexity)
-   items.additional=readAmount(v.additional,'Доплата младшим офицерам и прапорщикам')
+   items.additional=readAmount(v.additional,credits.additional)
   }
   // Граница относится к особым условиям. Особые достижения и разовые выплаты идут сверх базы.
   const base=salary+items.service+items.grade+items.secret+items.special+(items.guard||0)
@@ -90,7 +90,18 @@ const income=(()=>{
   if(tax+withheld>gross)throw Error('Налог и удержания превышают начисления. Проверьте суммы.')
   const net=gross-tax-withheld
   const paid=String(v.paid??'').trim()===''?null:readAmount(v.paid,'Полученная сумма')
-  return {items,rates,salary,base,gross,common:common-deduction,local,deduction,previous,manual,taxCommon,taxLocal,tax,withheld,net,paid}
+  // Доплата начислена последней. Налог с неё определяем по приросту НДФЛ
+  // на той же годовой базе, включая переход через порог и округление.
+  let split=null
+  if(once&&!manual){
+   const before=v.specialTax?previous.local:previous.common
+   const taxable=v.specialTax?local:common-deduction
+   const scale=v.specialTax?localRates:baseRates
+   const extraTax=taxYtd(before+taxable,scale)-taxYtd(before+Math.max(0,taxable-once),scale)
+   const extra=once-extraTax
+   if(extra>0&&net>=extra)split={main:net-extra,extra,extraTax}
+  }
+  return {items,rates,salary,base,gross,common:common-deduction,local,deduction,previous,manual,taxCommon,taxLocal,tax,withheld,net,paid,split}
  }
  const template={
   month:'',agency:'',type:'',post:'',rank:'',postChoice:'',rankChoice:'',linked:true,
@@ -199,8 +210,15 @@ const income=(()=>{
    if(x.common)lines.push(['НДФЛ с основной базы '+format(x.common),format(x.taxCommon)])
    if(x.local)lines.push(['НДФЛ с отдельной базы '+format(x.local),format(x.taxLocal)])
   }
-  lines.push([x.manual?'НДФЛ по листку':'НДФЛ всего',format(x.tax)],['Прочие удержания',format(x.withheld)],['На руки',format(x.net)])
-  if(x.paid!=null)lines.push(['Получено',format(x.paid)],['Получено минус расчёт',delta(x.paid-x.net)])
+  lines.push([x.manual?'НДФЛ по листку':'НДФЛ всего',format(x.tax)])
+  if(x.split)lines.push(['В том числе НДФЛ с доплаты',format(x.split.extraTax)])
+  lines.push(['Прочие удержания',format(x.withheld)])
+  if(x.split)lines.push(['Основная выплата на руки',format(x.split.main)],['Доплата на руки',format(x.split.extra)])
+  lines.push(['Всего на руки за месяц',format(x.net)])
+  if(x.paid!=null){
+   if(x.paid===x.split?.main)lines.push(['Получено по основной выплате',format(x.paid)])
+   else lines.push(['Получено',format(x.paid)],['Получено минус итог за месяц',delta(x.paid-x.net)])
+  }
   return lines
  }
  const renderLines=rows=>rows.map(([name,value])=>line(escW(name),escW(value))).join('')
@@ -242,16 +260,17 @@ const income=(()=>{
   }catch{}
   return `<button type="button" id="incomeHome" onclick="go('earnings')">
    <span class="incomeWallet">${icon('wallet',24)}</span>
-   <span>Денежное довольствие<b>${x?format(x.net):'Рассчитать на руки'}</b>
-   ${x?`<small>Оценка на руки · ${monthName(v.month)}</small>`:''}</span>${icon('arrow',18)}</button>`
+   <span>Денежное довольствие<b>${x?format(x.split?.main??x.net):'Рассчитать на руки'}</b>
+   ${x?`<small>${x.split?'На руки без доплаты':'Оценка на руки'} · ${monthName(v.month)}</small>`:''}</span>${icon('arrow',18)}</button>`
  }
  const choice=(k,text,items=[])=>`<label class="incField">${text}<select id="inc-${k}" data-inc="${k}">${items.map(([id,n])=>`<option value="${id}">${n}</option>`).join('')}</select></label>`
  const field=(k,text,hint='0')=>`<label class="incField">${text}<input id="inc-${k}" data-inc="${k}" autocomplete="off" inputmode="decimal" maxlength="16" placeholder="${hint}"></label>`
- function fsbField(k,title,value,unit='%'){
-  const preset=value.toLocaleString('ru-RU')+(unit==='₽'?' ₽':'%')
-  return `<label class="incField" for="inc-${k}">${title}, ${unit}</label>
-   <div class="incPreset"><input id="inc-${k}" data-inc="${k}" autocomplete="off" inputmode="decimal" maxlength="16" placeholder="0">
-   <button type="button" class="secondary" data-preset="${k}" value="${value}" aria-label="${title} · ${preset}" aria-pressed="false">${preset}</button></div>`
+ function rateField(k){
+  return `<label class="incField" for="inc-${k}">${credits[k]}</label>
+   <div class="incRate">
+    <input id="inc-${k}Range" data-inc="${k}" type="range" min="0" max="100" step="any" value="0" aria-label="${credits[k]}, %">
+    <span><input id="inc-${k}" data-inc="${k}" aria-label="${credits[k]}, % вручную" autocomplete="off" inputmode="decimal" maxlength="16" placeholder="0"><b aria-hidden="true">%</b></span>
+   </div>`
  }
  const toggle=(k,text)=>`<label class="checkrow">${text}<input type="checkbox" role="switch" id="inc-${k}" data-inc="${k}"></label>`
  const group=(id,title,body,open=false)=>`<details class="card incGroup" id="inc-${id}" ${open?'open':''}><summary>${title}<small id="inc-${id}Note"></small></summary>${body}</details>`
@@ -271,7 +290,7 @@ const income=(()=>{
  const sources=`<details class="card incSources"><summary>Правила и источники</summary>
   <p>Оценка за полный месяц службы по контракту или со специальным званием. Для срочной службы действуют другие правила. За неполный месяц и при изменении условий в течение месяца сверьтесь с финансовой службой.</p>
   <p>Выслуга и процент премии считаются от суммы окладов. Классность, секретность и особые условия зависят от должностного оклада. Районное повышение и северная надбавка применяются к окладам и этим четырём надбавкам, без премии.</p>
-  <p id="inc-fsbRules" hidden>Для ФСБ охрана границы входит в особые условия. Сложность и значимость службы относится к особым достижениям. Она и отдельная доплата младшим офицерам и прапорщикам облагаются НДФЛ, но не увеличивают базу районной и северной выплат. Значения на кнопках приведены для примера. Сверьте их с листком.</p>
+  <p id="inc-fsbRules" hidden>Для ФСБ охрана границы входит в особые условия. Сложность и значимость службы относится к особым достижениям. Эта надбавка и дополнительная доплата облагаются НДФЛ, но не увеличивают базу районной и северной выплат. Сверьте проценты и сумму с расчётным листком.</p>
   <p>Для налогового резидента РФ общая шкала составляет 13%, 15%, 18%, 20% и 22% с порогами 2,4 млн, 5 млн, 20 млн и 50 млн ₽. Отдельная шкала для районных и северных выплат составляет 13% до 5 млн ₽ и 15% с превышения. Повышенная ставка применяется только к превышению. Учтены доходы одного налогового агента.</p>
   <a href="https://legalacts.ru/doc/federalnyi-zakon-ot-07112011-n-306-fz-s/">Военнослужащие · ст. 2 закона № 306-ФЗ</a>
   <a href="https://legalacts.ru/doc/federalnyi-zakon-ot-19072011-n-247-fz-o/">Органы внутренних дел · ст. 2 закона № 247-ФЗ</a>
@@ -303,13 +322,13 @@ const income=(()=>{
    ${group('extra','Надбавки и премия',
     choice('grade','Классная квалификация',[['0','Нет'],['5','3-й класс · 5%'],['10','2-й класс · 10%'],['20','1-й класс · 20%'],['30','Мастер · 30%']])+
     field('secret','За секретность, %')+
-    '<div id="inc-fsb" hidden><h3>Надбавки ФСБ</h3><small>Укажите только назначенные выплаты. Нажмите на сумму или процент из примера либо введите своё значение.</small>'+
-    fsbField('guard','Охрана государственной границы',10)+
+    '<div id="inc-fsb" hidden><h3>Надбавки ФСБ</h3><small>Укажите только назначенные выплаты. Процент можно ввести вручную.</small>'+
+    rateField('guard')+
     '<small>От оклада по должности. Входит в базу районной и северной надбавок.</small>'+
-    fsbField('complexity','Сложность и значимость службы',28)+
+    rateField('complexity')+
     '<small>От оклада по должности, без районной и северной надбавок.</small>'+
-    fsbField('additional','Доплата младшим офицерам и прапорщикам',5000,'₽')+
-    '<small>Только за выбранный месяц. Учитывайте выплату в месяце получения, даже если она за прошлый период.</small></div>'+
+    field('additional',credits.additional+', ₽')+
+    '<small>Введите сумму до вычета НДФЛ в месяце получения.</small></div>'+
     field('special','Особые условия службы, %')+
     '<small id="inc-specialHelp">Укажите только назначенные надбавки. Расчёт от оклада по должности.</small>'+
     choice('unit','Как указать премию',[['percent','Процент от суммы окладов'],['rub','Сумма в рублях']])+
@@ -438,7 +457,7 @@ const income=(()=>{
     const after=calculate(other,x.previous)
     const change=(title,a,b)=>`<div class="incShift"><b>${title}</b><strong>${delta(b-a)}</strong>
      <small>${format(a)} → ${format(b)}</small></div>`
-    let html=change('На руки',x.net,after.net)
+    let html=change('На руки за месяц',x.net,after.net)
     html+=`<small>${x.manual?'НДФЛ из листка фиксирован. Для пересчёта выберите автоматический режим.':'База за предыдущие месяцы одинакова.'} Остальные ставки и удержания сохранены.</small>`
     const k=alt.Pension?.trim()?readAmount(alt.Pension,'Пенсионный коэффициент',3)/100:null
     if(k!==null&&k<1)throw Error('Укажите коэффициент для пенсии от 1 до 3.')
@@ -464,9 +483,12 @@ const income=(()=>{
    const fsb=v.agency==='ФСБ'
    show('fsb',fsb)
    show('fsbRules',fsb)
-   for(const button of el('fsb').querySelectorAll('[data-preset]')){
-    const raw=v[button.dataset.preset]||''
-    button.setAttribute('aria-pressed',String(Number(raw.replace(/\s/g,'').replace(',','.'))===Number(button.value)))
+   for(const slider of el('fsb').querySelectorAll('input[type=range]')){
+    const raw=v[slider.dataset.inc]||''
+    const rate=Number(raw.replace(/\s/g,'').replace(',','.'))||0
+    slider.value=String(Math.min(100,Math.max(0,rate)))
+    slider.style.setProperty('--rate',slider.value+'%')
+    slider.setAttribute('aria-valuetext',slider.value.replace('.',',')+'%')
    }
    el('special').previousSibling.textContent=fsb?'Другие особые условия службы, %':'Особые условия службы, %'
    el('specialHelp').textContent=fsb?'От оклада по должности. Если охрану границы указали выше, вычтите её из общего процента.':'Укажите только назначенные надбавки. Расчёт от оклада по должности.'
@@ -500,17 +522,25 @@ const income=(()=>{
     if(!v.post||!v.rank)throw Error('Укажите оба оклада. Если оклада по званию нет, введите 0.')
     if(!v.district)throw Error('Укажите коэффициент в разделе «Место службы и Север». Без повышения укажите 1.')
     const x=calculate(v)
-    el('hero').innerHTML=`<span>${icon('wallet',20)} На руки за месяц</span><strong id="inc-net">${format(x.net)}</strong>
+    const main=x.split?'Основная выплата на руки':'На руки за месяц'
+    const amount=format(x.split?.main??x.net)
+    el('hero').innerHTML=`<span>${icon('wallet',20)} ${main}</span><strong id="${x.split?'inc-mainNet':'inc-net'}">${amount}</strong>
+     ${x.split?`<div><span>Доплата на руки<b>${format(x.split.extra)}</b></span><span>Всего за месяц<b id="inc-net">${format(x.net)}</b></span></div>`:''}
      <div><span>Начислено<b id="inc-gross">${format(x.gross)}</b></span><span>НДФЛ<b id="inc-taxValue">${format(x.tax)}</b></span></div>`
     el('baseNote').textContent=agencyText(v)+' · '+format(x.salary)+' · за выслугу '+pct(x.rates.service)
     const extra=x.gross-x.salary-x.items.service-x.items.north-x.items.district
     if(extra)el('extraNote').textContent=format(extra)
     el('taxesNote').textContent+=' · '+format(x.tax+x.withheld)
-    el('total').innerHTML='<small>Оценка на руки</small><strong>'+format(x.net)+'</strong>'+
+    el('total').innerHTML='<small>'+main+'</small><strong>'+amount+'</strong>'+
+     (x.split?renderLines([['Доплата на руки',format(x.split.extra)],['Всего за месяц',format(x.net)]]):'')+
+     (x.items.additional&&!x.split?'<small>Доплата включена в итог. По общей сумме налога и удержаний нельзя точно разделить выплаты.</small>':'')+
      (noBonus?'<small>Выслуга не подтверждена. Расчёт с надбавкой 0%.</small>':'')+
      (v.taxMode==='estimate'?'<small>НДФЛ оценён по ежемесячным начислениям с января.'+(x.items.additional?' Доплата учтена только в выбранном месяце.':'')+'</small>':'')
     el('lines').innerHTML=renderLines(breakdown(v,x))
-    el('diff').textContent=x.paid==null?'':x.paid===x.net?'Выплата совпадает с расчётом.':
+    el('paid').previousSibling.textContent=x.split?'Получено на карту, ₽':'Получено за месяц, ₽'
+    el('paid').placeholder=x.split?'Основная выплата или итог':'Для сверки, включая аванс'
+    el('diff').textContent=x.paid==null?'':x.paid===x.net?'Выплата за месяц совпадает с расчётом.':
+     x.paid===x.split?.main?'Основная выплата совпадает. Проверьте отдельный перевод доплаты '+format(x.split.extra)+'.':
      (x.paid<x.net?'Получено меньше на ':'Получено больше на ')+format(Math.abs(x.net-x.paid))+'. Сверьте аванс, выплаты и удержания с листком.'
     result=x
    }catch(error){
@@ -527,7 +557,9 @@ const income=(()=>{
    if(!id)return
    const prefix=id.startsWith('alt')?'alt':''
    const k=id.slice(prefix.length),target=prefix?alt:v
-   const value=field.type==='checkbox'?field.checked:field.value
+   // Шаг ползунка 1%, при ручном вводе сохраняем сотые доли процента.
+   let value=field.type==='checkbox'?field.checked:field.value
+   if(field.type==='range')value=el(k).value=String(Math.round(field.valueAsNumber))
    if(k==='month'){
     const next=value===thisMonth()?current():monthly(v,value)
     for(const key of fsbFields)delete v[key]
@@ -568,11 +600,6 @@ const income=(()=>{
   }
   root.onchange=e=>{if(e.target.tagName==='SELECT'||e.target.type==='checkbox')change(e)}
   root.oninput=e=>{if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')change(e)}
-  for(const button of el('fsb').querySelectorAll('[data-preset]'))button.onclick=()=>{
-   const input=el(button.dataset.preset)
-   input.value=button.getAttribute('aria-pressed')==='true'?'':button.value
-   input.dispatchEvent(new Event('input',{bubbles:true}))
-  }
   el('reset').onclick=()=>{resetCompare();comparison(result)}
   el('save').onclick=()=>{
    if(!result)return
@@ -602,7 +629,7 @@ const income=(()=>{
    const {input,lines,net}=entry
    const row=document.createElement('details')
    row.className='card incGroup'
-   row.innerHTML=`<summary>${monthName(input.month)}<small>${escW(agencyText(input))} · ${format(net)} на руки</small></summary>
+   row.innerHTML=`<summary>${monthName(input.month)}<small>${escW(agencyText(input))} · ${format(net)} на руки за месяц</small></summary>
    ${renderLines(lines)}<button type="button" class="full secondary">Открыть расчёт</button>
    <button type="button" class="full secondary">Удалить месяц</button>`
    const [open,remove]=row.querySelectorAll('button')

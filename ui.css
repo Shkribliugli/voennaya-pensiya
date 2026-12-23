@@ -354,16 +354,29 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 .incHero p{margin:12px 0 2px;color:inherit}
 .incHero>div{border-top:1px solid #ffffff47;padding-top:12px;display:flex;gap:15px;justify-content:space-between;font-size:14px;flex-wrap:wrap}
 .incHero>div b{display:block;margin-top:3px;font-size:16px}
+.incHero>div+div{margin-top:12px}
 #earnings small,#incomeHistory small{display:block;line-height:1.45;margin:7px 0 0;font-size:14px}
 #earnings .incHelp{padding:3px 4px 5px}
 #earnings,#incomeHistory{overflow-wrap:anywhere;line-height:1.45}
 #earnings .incField{display:block;margin-top:16px;font-weight:600;line-height:1.4}
 #inc-fsb{margin:20px 0 0;padding:16px 0;border-block:1px solid var(--border)}
 #inc-fsb h3{margin:0;color:var(--accent);font-size:17px}
-#earnings .incPreset{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;margin-top:7px}
-#earnings .incPreset input:not([type=checkbox]){margin:0}
-#earnings .incPreset button{min-width:84px;min-height:44px;padding:8px 12px;white-space:nowrap;margin:0;font-size:15px}
-#earnings .incPreset button[aria-pressed=true]{background:var(--accent);color:var(--surface);box-shadow:none}
+#earnings .incRate{display:grid;grid-template-columns:minmax(0,1fr) 88px;align-items:center;gap:14px;margin-top:7px}
+#earnings .incRate input{margin:0;height:44px}
+.incRate span{position:relative}
+.incRate b{position:absolute;top:50%;right:10px;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+#earnings .incRate span input{text-align:right;font-weight:600;padding:8px 29px 8px 5px;font-variant-numeric:tabular-nums}
+#earnings .incRate input[type=range]{cursor:pointer;padding:0;border:0;background:transparent;accent-color:var(--accent);touch-action:pan-y}
+@media (forced-colors:none){
+ #earnings .incRate input[type=range]{
+  appearance:none;-webkit-appearance:none;
+  --track:linear-gradient(to right,var(--accent) var(--rate),var(--border) var(--rate))
+ }
+ .incRate input::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:var(--track)}
+ .incRate input::-moz-range-track{height:6px;border-radius:6px;background:var(--track)}
+ .incRate input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:#fff;border:1px solid #16365a24;box-shadow:0 2px 6px #102e5a40}
+ .incRate input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid #16365a24;box-shadow:0 2px 6px #102e5a40}
+}
 #earnings label.checkrow{margin:16px 0 4px;gap:14px}
 #earnings .incGroup,#incomeHistory .incGroup{padding:0 16px}
 #earnings .incGroup[open],#incomeHistory .incGroup[open]{padding-bottom:18px}
