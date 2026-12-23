@@ -18,6 +18,12 @@ class TelegramTests(unittest.TestCase):
         request.assert_not_called()
         self.assertNotEqual(post.prepare("Версия 4")[1], post.prepare("Версия 5")[1])
 
+    def test_agency_not_named_in_announcements(self, request):
+        for name in ("ФСБ", "фсб", "Ф. С. Б.", "FSB", "Федеральной службы безопасности"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                post.prepare("Оклады для " + name)
+        request.assert_not_called()
+
     def test_payload(self, request):
         response = request.return_value.__enter__.return_value
         response.read.side_effect = [b'{"ok":true,"result":{"username":"voen_pensioner_Bot"}}',

@@ -358,6 +358,12 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 #earnings .incHelp{padding:3px 4px 5px}
 #earnings,#incomeHistory{overflow-wrap:anywhere;line-height:1.45}
 #earnings .incField{display:block;margin-top:16px;font-weight:600;line-height:1.4}
+#inc-fsb{margin:20px 0 0;padding:16px 0;border-block:1px solid var(--border)}
+#inc-fsb h3{margin:0;color:var(--accent);font-size:17px}
+#earnings .incPreset{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;margin-top:7px}
+#earnings .incPreset input:not([type=checkbox]){margin:0}
+#earnings .incPreset button{min-width:84px;min-height:44px;padding:8px 12px;white-space:nowrap;margin:0;font-size:15px}
+#earnings .incPreset button[aria-pressed=true]{background:var(--accent);color:var(--surface);box-shadow:none}
 #earnings label.checkrow{margin:16px 0 4px;gap:14px}
 #earnings .incGroup,#incomeHistory .incGroup{padding:0 16px}
 #earnings .incGroup[open],#incomeHistory .incGroup[open]{padding-bottom:18px}

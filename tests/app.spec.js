@@ -548,7 +548,9 @@ test('ФСБ и ФСО используют отдельные должност�
  await expect(page.locator('#tariff option:checked')).toHaveText('6 разряд - 24 359 ₽')
  await expect(page.locator('#post')).toHaveValue('24359')
  await page.selectOption('#tariff','25791')
- await expect(page.locator('#tariff option:checked')).toContainText('Радиотехник')
+ await expect(page.locator('#tariff option[value="25791"]')).toHaveCount(1)
+ await expect(page.locator('#tariff option:checked')).toHaveText('7 разряд - 25 791 ₽')
+ await expect(page.locator('#tariff')).not.toContainText('Радиотехник')
  await expect(page.locator('#post')).toHaveValue('25791')
  await page.selectOption('#agency','ФСО')
  await expect(page.locator('#post')).toHaveValue('')
@@ -838,7 +840,8 @@ test('Сохранённое место проживания позволяет 
 
 test('Разряд зависит от ведомства, оклад подставляется отдельно',async({page})=>{
  await page.evaluate(()=>go('pension'))
- for(const [agency,grade,pay] of [['Минобороны','6 разряд','22926'],['Минобороны','7 разряд','24359'],['ФСБ','6 разряд','24359']]){
+ for(const [agency,grade,pay] of [['Минобороны','6 разряд','22926'],['Минобороны','7 разряд','24359'],
+  ['ФСБ','5 разряд','22926'],['ФСБ','6 разряд','24359'],['ФСБ','7 разряд','25791'],['ФСБ','8 разряд','27224']]){
   await page.selectOption('#agency',agency)
   await expect(page.locator('#postTitle')).toHaveText('Разряд')
   await page.selectOption('#tariff',pay)

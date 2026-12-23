@@ -16,6 +16,8 @@ def prepare(raw):
         raise ValueError("Проверьте длину поста (1-4096 символов).")
     if "\u2014" in text:
         raise ValueError("Замените длинное тире на дефис.")
+    if re.search(r"ф[.\s-]*с[.\s-]*б|\bfsb\b|федеральн\w*\s+служб\w*\s+безопасности", text, re.I):
+        raise ValueError("Опишите изменения без упоминания ведомства.")
     code = hashlib.sha256((CHANNEL + "\n" + text).encode()).hexdigest()[:12]
     return text, code
 
