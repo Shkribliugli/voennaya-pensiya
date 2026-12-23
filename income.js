@@ -186,7 +186,7 @@ const income=(()=>{
   select.value=value
  }
  const recordAt=(data,month)=>data.records.find(r=>r.input.month===month)
- const selection=month=>month===thisMonth()?null:{month,asOf:thisMonth()}
+ const selection=(month,archive=false)=>month===thisMonth()&&!archive?null:{month,asOf:thisMonth()}
  const frozen=v=>({...v,linked:false,autoService:false,autoPlace:false,years:''})
  const snapshot=(v,x)=>({input:frozen(v),useServicePlace:v.autoPlace,gross:x.gross,net:x.net,lines:breakdown(v,x)})
  function saveMonth(data,saved,oldMonth){
@@ -253,8 +253,8 @@ const income=(()=>{
  }
  function current(data=readData()){
   const chosen=data.selected
-  const month=chosen?.asOf===thisMonth()&&recordAt(data,chosen.month)?chosen.month:thisMonth()
-  return inputFor(data,month)
+  const saved=chosen?.asOf===thisMonth()&&recordAt(data,chosen.month)
+  return saved?structuredClone(saved.input):inputFor(data,thisMonth())
  }
  function sync(v){
   const src=profileSource(v.month)
@@ -446,15 +446,19 @@ const income=(()=>{
   </details>`
  const el=k=>$('inc-'+k)
  const show=(k,yes)=>{el(k).hidden=!yes}
- function render(savedInput){
+ function render(historyMonth){
   const data=readData()
-  const v=typeof savedInput==='string'?inputFor(data,savedInput):savedInput?structuredClone(savedInput):current(data)
   const drafts=new Map()
   const now=thisMonth()
-  if(savedInput&&(v.month===now||recordAt(data,v.month))){
-   data.selected=selection(v.month)
+  const record=historyMonth&&recordAt(data,historyMonth)
+  if(historyMonth){
+   data.selected=record?selection(historyMonth,true):null
    store(key,data)
   }
+  const v=historyMonth&&!record?inputFor(data,historyMonth):current(data)
+  // В истории может быть другой листок за тот же месяц. Держим его отдельно от черновика.
+  let archivedNow=v.month===now&&data.selected?.asOf===now&&data.selected.month===now&&!!recordAt(data,now)
+  const hasDraft=data.draft?.month===now
   const root=$('earnings')
   root.innerHTML=tabs('earnings')+`<h1>Денежное довольствие</h1>
    <div class="incMonth">
@@ -464,6 +468,7 @@ const income=(()=>{
    </div>
    <div id="inc-hero" class="incHero" aria-live="polite"></div>
    <small class="incHelp" id="inc-monthHelp"></small>
+   <button type="button" class="secondary full" id="inc-resumeDraft" hidden>Вернуться к черновику</button>
    ${group('base','Ведомство и оклады',
     toggle('linked','Брать оклады из профиля')+
     '<div id="inc-book">'+choice('agency','Ведомство')+choice('type','Вид службы')+payFields('')+'</div><small id="inc-bookNote"></small>'+
@@ -507,6 +512,9 @@ const income=(()=>{
    <button id="inc-clear" class="secondary full">Сбросить черновик</button>`
   for(const opt of $('agency').options)el('agency').add(new Option(opt.textContent,opt.value))
   monthOptions(el('month'),v.month,data.records)
+  el('resumeDraft').onclick=()=>{
+   if(store(key,{...readData(),selected:null}))go('earnings')
+  }
   el('prevMonth').onclick=()=>openMonth(el('month').options[el('month').selectedIndex+1]?.value)
   el('nextMonth').onclick=()=>openMonth(el('month').options[el('month').selectedIndex-1]?.value)
   function monthStatus(saved){
@@ -517,7 +525,9 @@ const income=(()=>{
    el('monthHelp').textContent=(saved?'В истории есть расчёт за этот месяц. ':'')+
     (v.month===now?'Черновик текущего месяца сохраняется на устройстве.':'Сохраните изменения за этот месяц в историю.')+
     (v.month<'2025-10'?' Проверьте оклады по листку за выбранный месяц.':'')
-   show('clear',v.month===now)
+   if(archivedNow&&v.month===now)el('monthHelp').textContent='Открыт сохранённый расчёт. Чтобы заменить его, нажмите «Сохранить».'
+   show('resumeDraft',archivedNow&&v.month===now&&hasDraft)
+   show('clear',v.month===now&&!archivedNow)
    show('archive',saved||readData().records.length>0)
   }
   function openMonth(month){
@@ -529,7 +539,7 @@ const income=(()=>{
    for(const k of [...fsbFields,'payments'])delete v[k]
    Object.assign(v,next)
    if(month===now||saved){
-    data.selected=selection(month)
+    data.selected=selection(month,archivedNow)
     store(key,data)
    }
    sync(v)
@@ -780,7 +790,7 @@ const income=(()=>{
    const src=sync(v)
    if(persist){
     show('saved',false)
-    if(v.month===thisMonth())store(key,{...readData(),draft:v})
+    if(v.month===thisMonth()&&!archivedNow)store(key,{...readData(),draft:v})
    }
    show('book',!v.linked)
    const fsb=v.agency==='ФСБ'
@@ -910,9 +920,11 @@ const income=(()=>{
   el('save').onclick=()=>{
    if(!result)return
    const data=readData()
-   if(data.records.some(r=>r.input.month===v.month)&&!confirm('Заменить расчёт довольствия за '+monthName(v.month).toLowerCase()+'?'))return
+   const warning=archivedNow&&v.month===now&&hasDraft?' Текущий черновик тоже будет заменён.':''
+   if(recordAt(data,v.month)&&!confirm('Заменить расчёт довольствия за '+monthName(v.month).toLowerCase()+'?'+warning))return
    if(v.month===thisMonth())data.draft=v
    if(saveMonth(data,snapshot(v,result))){
+    if(v.month===now)archivedNow=false
     el('saved').textContent=monthName(v.month)+' · расчёт сохранён в истории.'
     monthStatus(true)
     show('saved',true)
@@ -1070,12 +1082,13 @@ const income=(()=>{
    const row=document.createElement('details')
    row.className='card incGroup'
    row.innerHTML=`<summary>${monthName(input.month)}<small>${escW(agencyText(input))} · ${format(net)} на руки за месяц</small></summary>
-   ${renderLines(lines)}<button type="button" class="full secondary">Открыть расчёт</button>
+   <button type="button" class="full secondary">Открыть расчёт</button>
    <button type="button" class="full secondary" aria-expanded="false">Изменить месяц</button>
    <div class="incMove" hidden></div>
+   ${renderLines(lines)}
    <button type="button" class="full secondary">Удалить месяц</button>`
    const [open,move,remove]=row.querySelectorAll('button')
-   open.onclick=()=>go('earnings',false,input)
+   open.onclick=()=>go('earnings',false,input.month)
    move.onclick=()=>{
     const box=row.querySelector('.incMove')
     box.hidden=!box.hidden

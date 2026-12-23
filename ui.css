@@ -425,7 +425,7 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
 #inc-details{margin-top:16px}
 #inc-details summary,#earnings .incSources summary{font-weight:600;color:var(--accent);padding-block:8px}
 #inc-diff:not(:empty),#inc-saved,.incShift{background:var(--soft);border-radius:16px;padding:12px 14px;margin:14px 0 6px;font-size:15px}
-#inc-save,#inc-clear,#inc-reset,#incomeHistory button,#inc-archive{margin-top:14px}
+#inc-save,#inc-clear,#inc-reset,#incomeHistory button,#inc-archive,#inc-resumeDraft{margin-top:14px}
 #inc-save:disabled,#incomeHistory button:disabled{opacity:.55}
 #incomeHistory .incArchive{padding:16px}
 .incOpen,.incPair{display:grid;gap:10px;align-items:center;grid-template-columns:minmax(0,1fr) auto}
