@@ -1,7 +1,7 @@
-const CACHE='vp-610-frost';
+const CACHE='vp-610-nunito';
 const ROOT=new URL('./',self.registration.scope).href;
 const HOME=new URL('index.html',ROOT).href;
-const ASSETS=['index.html','ui.js','calendar.js','usage.js','indexation.js','income.js','dismissal.js','housing-rates.js','housing.js','insurance.js','payouts.js','ui.css','territories.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
+const ASSETS=['index.html','ui.js','calendar.js','usage.js','indexation.js','income.js','dismissal.js','housing-rates.js','housing.js','insurance.js','payouts.js','ui.css','nunito-latin.woff2','nunito-latin-ext.woff2','nunito-cyrillic.woff2','territories.js','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));
