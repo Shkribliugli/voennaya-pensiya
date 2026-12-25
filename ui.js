@@ -22,7 +22,7 @@ person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
 info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11V17M12 7V7.2',
 up:'M5 18L18 5M7 5H18V16',close:'M5 5L19 19M5 19L19 5'}
 function icon(k,n=23){return '<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k=='more'?3.6:1.85)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
-const logo='<img src="icon-192.png?holiday" width="44" height="44" alt="" style="border-radius:11px">'
+const logo='<img src="icon-192.png?glass610" width="44" height="44" alt="" style="border-radius:11px">'
 const art='<svg class="scenery" viewBox="0 0 360 160" preserveAspectRatio="none"><circle cx="296" cy="68" r="31" fill="#ffdeb4"/><path fill="#9ccaff" d="M111 134L224 74 245 84 279 57 306 86 338 54 360 70V160H0Z"/><path fill="#e2eeff" d="M249 81L279 57 303 83 283 71 277 75 271 71ZM309 83L338 54 360 70 340 66 335 73 330 68Z"/><path fill="#528ddc" d="M0 148L170 118 245 82 288 108 360 74V160H0Z"/><path fill="#235ebe" d="M0 144L126 140 223 97 269 113 318 99 360 77V160H0Z"/><path fill="#123d92" d="M0 118Q85 154 183 122T302 128L360 97V160H0Z"/><path fill="#0c307c" d="M0 138Q90 165 195 140T293 142L360 119V160H0Z"/><path stroke="#fff" stroke-width="1.4" fill="none" d="M230 32q6 0 9 4 2-5 8-6M250 23q4 0 6 3 1-4 6-4"/></svg>'
 const profileSlot=(()=>{try{return ['1','2'].includes(localStorage.vp_active)?localStorage.vp_active:'0'}catch{return '0'}})()
 const slotKey=k=>profileSlot==='0'||k==='vp_theme'?k:'p'+profileSlot+'_'+k
@@ -45,7 +45,7 @@ function bootUI(){
  let mode
  try{mode=localStorage.getItem('vp_glass')}catch{}
  setGlass(mode)
- document.querySelector('header').innerHTML=logo+'<b>Военная пенсия</b><button id="themeToggle" aria-label="Сменить тему" onclick="setTheme(document.documentElement.dataset.theme===\'dark\'?\'light\':\'dark\')">'+icon('moon')+icon('sun')+'</button>'
+ document.querySelector('header').innerHTML=logo+'<b>Моя выслуга</b><button id="themeToggle" aria-label="Сменить тему" onclick="setTheme(document.documentElement.dataset.theme===\'dark\'?\'light\':\'dark\')">'+icon('moon')+icon('sun')+'</button>'
  document.querySelector('nav').innerHTML=tabList.map(([id,title,k])=>`<button data-page="${id}" onclick="go('${id}')">${icon(k)}${title}</button>`).join('')
  $('profileChoice').value=profileSlot
  $('intro').insertAdjacentHTML('afterbegin',art)

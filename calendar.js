@@ -101,7 +101,7 @@ function foldCalendarLine(line){
 }
 function calendarFile(event,lead,now=new Date()){
  const day=event.iso.replace(/-/g,'')
- const title='Военная пенсия · '+event.title
+ const title='Моя выслуга · '+event.title
  const body=[event.details,'Ориентировочная дата при продолжении службы в тех же условиях. Сверьте расчёт в приложении.'].filter(Boolean).join('\n')
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Voennaya Pensiya//Calendar//RU','CALSCALE:GREGORIAN',
   'BEGIN:VEVENT','UID:vp-'+profileSlot+'-'+day+'@shkribliugli.github.io',

@@ -618,3 +618,60 @@ html[data-theme=light] button.secondary:not(:disabled):not(:where(#settings *,#i
  #payments h1{font-size:21px}
  #pay-home b{font-size:16px}
 }
+
+/* Моя выслуга · матовое стекло */
+html[data-theme=light]{
+ --ink:#192f41;--muted:#41586b;--accent:#2f546e;--page:#dbe3eb;--surface:#f6f9fb;--soft:#dae5ed;--border:#4b617838;--mint:#dbeae7;--gain:#305e59;
+ --sky:radial-gradient(ellipse at 2% 5%,#fffaf3,transparent 44%),radial-gradient(ellipse at 102% 35%,#9fb5c8,transparent 55%),linear-gradient(145deg,#c1d0dd,#e9edf0 50%,#b4c6d5);
+ --frost:#f9fbfd99;--dock:#f8fbfd69;--sheet:#f4f8fcf0;--edge:#fffffff5;--lens:#abc1d5a6;--tab-ink:#32495c;--tab-active:#142f46;
+ --glint:#ffffff85;--rim:#62788f38;--field:#ffffffbc;--secondary:linear-gradient(#eff5f9,#c8d7e3)
+}
+html[data-theme=dark]{
+ --ink:#f2f6fa;--muted:#bbcedc;--accent:#b4d4ea;--page:#17212b;--surface:#263544;--soft:#364b5e;--border:#acc5d042;--mint:#294744;--gain:#b2e0d5;
+ --sky:radial-gradient(ellipse at 0 0,#475d70,transparent 54%),radial-gradient(ellipse at 110% 60%,#374859,transparent 58%),linear-gradient(145deg,#192632,#101820);
+ --frost:#202e3cb8;--dock:#15212f7a;--sheet:#1e2d3cf5;--edge:#edf9ff66;--lens:#8baec34a;--tab-ink:#d7e3ec;--tab-active:#fff;
+ --glint:#e4f6ff16;--rim:#c4dfee30;--field:#121e2acc;--secondary:linear-gradient(#455b6e,#324657)
+}
+html[data-theme]{
+ --depth:inset 0 1.5px 1px var(--edge),inset 0 -1px 2px var(--rim),0 0 0 1px var(--rim),0 6px 16px #13263813;
+ --smoke:linear-gradient(142deg,#536c80,#30495e 60%,#435e72);
+ --chip:#192e41a6
+}
+body header b{font-size:20px;letter-spacing:-.65px}
+header img{box-shadow:var(--depth)}
+.independent{color:var(--muted);font-size:13px;line-height:1.45;margin:12px 6px}
+html[data-theme] main .card,#themeToggle,.shortcuts button .tile,.installBar{
+ background:linear-gradient(135deg,var(--glint),transparent 65%),var(--panel,var(--surface));
+ box-shadow:var(--depth)
+}
+html[data-theme] main :is(.summit,#intro,.incHero,.sepHero,.hsHero,.payHero){
+ background:radial-gradient(ellipse at 102% 0%,#d1e4f14d,transparent 57%),var(--smoke);
+ box-shadow:inset 0 2px 2px #fff9,inset 0 -2px 2px #cbdceb55,0 8px 18px #172e4324;
+ color:white
+}
+.summit:before,#intro:before{background:linear-gradient(110deg,#213c5159,transparent)}
+.scenery,.hsCity{filter:grayscale(.95)}
+#intro button:not(.secondary){background:linear-gradient(#fff,#d5e1ea);color:#223d51;box-shadow:var(--depth)}
+#intro button.secondary,.summit button{background:#20354891;color:#fff;border:1px solid #fff6}
+html[data-theme] main button.secondary:not(:disabled):not(:where(#settings *,#intro *)){
+ background:var(--secondary);color:var(--ink);box-shadow:inset 0 1px 2px var(--edge),0 0 0 1px var(--rim),0 2px 5px #13263812
+}
+html[data-theme] main button.full:not(.secondary,.danger,:disabled):not(:where(#intro *,#settings *)){
+ background:var(--smoke);color:#fff;box-shadow:var(--depth)
+}
+html[data-theme] main :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){
+ background-color:var(--field);color:var(--ink);border:1px solid var(--border);box-shadow:inset 0 2px 4px #1a304314,0 1px 1px var(--edge)
+}
+select option{background:var(--surface);color:var(--ink)}
+main :is(input,select,progress){accent-color:var(--accent)}
+.track i,label.checkrow input[role=switch]:checked{background:linear-gradient(120deg,#527991,#39746e)}
+.segments{background:var(--soft);box-shadow:inset 0 1px 3px #14273928}
+.segments button[aria-pressed=true]{box-shadow:var(--depth)}
+body nav:before{box-shadow:var(--depth)}
+main button:active:not(:disabled){filter:brightness(.91)}
+.scenery path:last-child{display:none}
+#intro .scenery{opacity:.26;mask-image:linear-gradient(to bottom,transparent 12%,#000 85%)}
+html[data-theme=dark] #intro,html[data-theme=dark] .summit{background:radial-gradient(ellipse at 98% 0%,#a7c3d63b,transparent 60%),linear-gradient(145deg,#344d62,#192d40)}
+html[data-theme] body header img{border-radius:24%!important}
+html[data-theme] main .card{background-image:linear-gradient(148deg,var(--glint),transparent 56%,var(--glint) 160%)}
+html[data-theme] main :is(input,select,button):focus-visible{outline:3px solid var(--accent);outline-offset:3px}

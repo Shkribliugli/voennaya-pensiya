@@ -282,7 +282,7 @@ const income=(()=>{
    let formula=''
    if(k==='district')formula=format(x.base)+' × '+pct(x.rates.district*100)
    else if(k in x.rates)formula=format(k==='north'?x.base:['service','premium'].includes(k)?x.salary:x.items.post)+' × '+pct(x.rates[k])
-   const name=k==='special'&&x.items.guard?'Другие особые условия':label
+   const name=k==='special'&&x.items.guard?'Другие особые условия (руководство и т. д.)':label
    lines.push([name+(formula?' · '+formula:''),format(x.items[k])])
   }
   for(const p of x.payments){
@@ -373,7 +373,7 @@ const income=(()=>{
   ['grade','2.4','Классная квалификация','post'],
   ['secret','2.5','За секретность','post'],
   ['guard','2.6 (24)','Охрана границы','post'],
-  ['special','2.6','Другие особые условия','post'],
+  ['special','2.6','Другие особые условия (руководство и т. д.)','post'],
   ['district','2.7','Районный коэффициент','base'],
   ['north','2.8','Северная надбавка','base'],
   ['complexity','2.10 (01)','Сложность и значимость','post'],
@@ -804,7 +804,7 @@ const income=(()=>{
     slider.style.setProperty('--rate',slider.value+'%')
     slider.setAttribute('aria-valuetext',slider.value.replace('.',',')+'%')
    }
-   el('special').previousSibling.textContent=fsb?'Другие особые условия службы, %':'Особые условия службы, %'
+   el('special').previousSibling.textContent=fsb?'Другие особые условия (руководство и т. д.), %':'Особые условия службы, %'
    el('specialHelp').textContent=fsb?'От оклада по должности. Если охрану границы указали выше, вычтите её из общего процента.':'Укажите только назначенные надбавки. Расчёт от оклада по должности.'
    if(v.linked)el('bookNote').textContent='Из профиля. По должности '+(v.post?v.post+' ₽':'нет суммы')+', по званию '+(v.rank?v.rank+' ₽':'нет суммы')+'. Справочник на 01.10.2025. Для ввода сумм из листка отключите переключатель.'
    if(el('service').value!==v.service)el('service').value=v.service
