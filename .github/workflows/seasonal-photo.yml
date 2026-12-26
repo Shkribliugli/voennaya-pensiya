@@ -1,0 +1,70 @@
+name: Telegram seasonal icons
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7 14 * * *'
+permissions:
+  contents: read
+jobs:
+  icons:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    runs-on: ubuntu-24.04
+    concurrency: telegram-channel-photo
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y imagemagick
+          fi
+          day=$(TZ=Asia/Vladivostok date +%m%d)
+          case "$day" in
+            12[123][0-9]|01[0-9][0-9])
+              if [[ "$day" < 0109 || "$day" > 1214 ]]; then icon=icon-winter.webp; else icon=icon-512.png; fi ;;
+            0223) icon=icon-february.webp ;;
+            0308) icon=icon-march.webp ;;
+            0509) icon=icon-may.webp ;;
+            *) icon=icon-512.png ;;
+          esac
+          echo "$icon"
+          convert "$icon" -resize 640x640 -quality 96 "$RUNNER_TEMP/avatar.jpg"
+      - name: Sync avatars
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          token=$(printf %s "$BOT_TOKEN" | tr -d '[:space:]')
+          echo "::add-mask::$token"
+          cd "$RUNNER_TEMP"
+          telegram() {
+            local method=$1
+            shift
+            curl -s --max-time 25 -X POST "https://api.telegram.org/bot$token/$method" "$@" |
+              jq -e 'if .ok then .result else error(.description) end'
+          }
+          channel=$(telegram getChat -F chat_id=@voennaya_pensiya)
+          cid=$(jq -er 'select(.type=="channel" and .username=="voennaya_pensiya") | .id' <<<"$channel")
+          gid=$(jq -er '.linked_chat_id' <<<"$channel")
+          group=$(telegram getChat -F "chat_id=$gid")
+          jq -e --argjson cid "$cid" '.type=="supergroup" and .linked_chat_id==$cid and .title=="Моя выслуга | Поддержка"' <<<"$group" >/dev/null
+          for target in channel group; do
+            chat=${!target}
+            id=$(jq -er '.id' <<<"$chat")
+            old=$(jq -er '.photo.big_file_unique_id' <<<"$chat")
+            file=$(jq -er '.photo.big_file_id' <<<"$chat")
+            path=$(telegram getFile -F "file_id=$file" | jq -er .file_path)
+            curl -fs --max-time 25 "https://api.telegram.org/file/bot$token/$path" -o current.jpg
+            convert current.jpg -resize '128x128!' current.png
+            convert avatar.jpg -resize '128x128!' desired.png
+            diff=$(compare -metric RMSE current.png desired.png null: 2>&1) || test "$?" = 1
+            if [[ "$diff" =~ \(([0-9.e+-]+)\) ]] && awk -v d="${BASH_REMATCH[1]}" 'BEGIN {exit !(d < 0.025)}'; then
+              echo "$target already matches"
+              continue
+            fi
+            telegram setChatPhoto -F "chat_id=$id" -F photo=@avatar.jpg >/dev/null
+            telegram getChat -F "chat_id=$id" | jq -e --arg old "$old" '.photo!=null and .photo.big_file_unique_id!=$old'
+            echo "$target updated"
+          done
