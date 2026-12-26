@@ -5,7 +5,7 @@ on:
       photo:
         description: Channel icon
         type: choice
-        options: [holiday, regular, rebrand]
+        options: [holiday, regular, rebrand, support]
         required: true
       expected:
         description: Current photo fingerprint required for restoration
@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.photo == 'rebrand' && github.sha || inputs.photo == 'holiday' && 'e081eddc8eb25480540d9e41eef4894d6f5caa0d' || '7dc5bef0e5699cb76205d47bf24e64df83e640ac' }}
+          ref: ${{ (inputs.photo == 'rebrand' || inputs.photo == 'support') && github.sha || inputs.photo == 'holiday' && 'e081eddc8eb25480540d9e41eef4894d6f5caa0d' || '7dc5bef0e5699cb76205d47bf24e64df83e640ac' }}
           persist-credentials: false
       - run: |
           if ! command -v convert >/dev/null; then
@@ -42,7 +42,7 @@ jobs:
           telegram() {
             local method="$1" response
             shift
-            response=$(curl -sS --max-time 25 "https://api.telegram.org/bot${BOT_TOKEN}/$method" --form-string 'chat_id=@voennaya_pensiya' "$@")
+            response=$(curl -sS --max-time 25 "https://api.telegram.org/bot${BOT_TOKEN}/$method" --form-string "chat_id=${chat_target:-@voennaya_pensiya}" "$@")
             if ! jq -e '.ok == true' <<<"$response" >/dev/null; then
               jq -r '.description' <<<"$response" >&2
               return 1
@@ -52,6 +52,28 @@ jobs:
           fingerprint() {
             telegram getChat | jq -er 'select(.type=="channel" and .username=="voennaya_pensiya") | .photo.big_file_unique_id // "empty"' | sha256sum | cut -d' ' -f1
           }
+          if [[ "$PHOTO" == support ]]; then
+            channel=$(telegram getChat)
+            chat_target=$(jq -er 'select(.username=="voennaya_pensiya") | .linked_chat_id' <<<"$channel") || { echo "No linked group"; exit 1; }
+            group=$(telegram getChat)
+            title='Моя выслуга | Поддержка'
+            description='Группа поддержки приложения «Моя выслуга». Задавайте вопросы о расчётах, сообщайте об ошибках и предлагайте улучшения. Канал обновлений @voennaya_pensiya'
+            jq -e --arg title "$title" --argjson channel_id "$(jq .id <<<"$channel")" '
+              .type=="supergroup" and .linked_chat_id==$channel_id and
+              (.title=="Военная пенсия | Поддержка Chat" or .title==$title)' <<<"$group" || { echo "Group mismatch"; exit 1; }
+            bot_id=$(curl -fsS "https://api.telegram.org/bot${BOT_TOKEN}/getMe" | jq -er '.result | select((.username|ascii_downcase)=="voen_pensioner_bot") | .id')
+            telegram getChatMember --form-string "user_id=$bot_id" | jq -e '.status=="administrator" and .can_change_info' || { echo "Change info permission required"; exit 1; }
+            if ! jq -e --arg title "$title" '.title==$title' <<<"$group"; then
+              telegram setChatTitle --form-string "title=$title" | jq -e '. == true'
+            fi
+            if ! jq -e --arg desc "$description" '.description==$desc' <<<"$group"; then
+              telegram setChatDescription --form-string "description=$description" | jq -e '. == true'
+            fi
+            telegram setChatPhoto -F "photo=@$RUNNER_TEMP/avatar.jpg" | jq -e '. == true'
+            telegram getChat | jq -e --arg title "$title" --arg desc "$description" --arg old "$(jq -r '.photo.big_file_unique_id' <<<"$group")" '.title==$title and .description==$desc and .photo!=null and .photo.big_file_unique_id!=$old'
+            echo "Support group verified"
+            exit 0
+          fi
           if [[ "$PHOTO" == rebrand ]]; then
             title='Моя выслуга'
             description='Независимый калькулятор выслуги, военной пенсии и денежного довольствия. Обновления и подсказки по приложению.'
