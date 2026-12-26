@@ -45,7 +45,7 @@ jobs:
             curl -s --max-time 25 -X POST "https://api.telegram.org/bot$token/$method" "$@" |
               jq -e 'if .ok then .result else error(.description) end'
           }
-          channel=$(telegram getChat -F chat_id=@voennaya_pensiya)
+          channel=$(telegram getChat --form-string chat_id=@voennaya_pensiya)
           cid=$(jq -er 'select(.type=="channel" and .username=="voennaya_pensiya") | .id' <<<"$channel")
           gid=$(jq -er '.linked_chat_id' <<<"$channel")
           group=$(telegram getChat -F "chat_id=$gid")
