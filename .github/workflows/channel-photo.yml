@@ -5,7 +5,7 @@ on:
       photo:
         description: Channel icon
         type: choice
-        options: [holiday, regular]
+        options: [holiday, regular, rebrand]
         required: true
       expected:
         description: Current photo fingerprint required for restoration
@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.photo == 'holiday' && 'e081eddc8eb25480540d9e41eef4894d6f5caa0d' || '7dc5bef0e5699cb76205d47bf24e64df83e640ac' }}
+          ref: ${{ inputs.photo == 'rebrand' && github.sha || inputs.photo == 'holiday' && 'e081eddc8eb25480540d9e41eef4894d6f5caa0d' || '7dc5bef0e5699cb76205d47bf24e64df83e640ac' }}
           persist-credentials: false
       - run: |
           if ! command -v convert >/dev/null; then
@@ -52,6 +52,26 @@ jobs:
           fingerprint() {
             telegram getChat | jq -er 'select(.type=="channel" and .username=="voennaya_pensiya") | .photo.big_file_unique_id // "empty"' | sha256sum | cut -d' ' -f1
           }
+          if [[ "$PHOTO" == rebrand ]]; then
+            title='Моя выслуга'
+            description='Независимый калькулятор выслуги, военной пенсии и денежного довольствия. Обновления и подсказки по приложению.'
+            bot() {
+              local method="$1"
+              shift
+              curl -sS --max-time 25 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" "$@" | jq -e 'if .ok then .result else error(.description) end'
+            }
+            bot getMe | jq -e '.username | ascii_downcase == "voen_pensioner_bot"' >/dev/null
+            fingerprint >/dev/null
+            telegram setChatTitle --form-string "title=$title" | jq -e '. == true'
+            telegram setChatDescription --form-string "description=$description" | jq -e '. == true'
+            telegram setChatPhoto -F "photo=@$RUNNER_TEMP/avatar.jpg" | jq -e '. == true'
+            telegram getChat | jq -e --arg title "$title" --arg description "$description" '.title == $title and .description == $description and .photo != null'
+            bot setMyName --form-string "name=$title" | jq -e '. == true'
+            bot setMyDescription --form-string "description=$description" | jq -e '. == true'
+            bot setMyShortDescription --form-string "short_description=Выслуга, военная пенсия и денежное довольствие." | jq -e '. == true'
+            bot setMyProfilePhoto --form-string 'photo={"type":"static","photo":"attach://avatar"}' -F "avatar=@$RUNNER_TEMP/avatar.jpg" | jq -e '. == true'
+            exit 0
+          fi
           before=$(fingerprint)
           if [[ "$PHOTO" == regular && "$EXPECTED" != "$before" ]]; then
             echo "Current photo differs, no change"
